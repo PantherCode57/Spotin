@@ -1,4 +1,4 @@
-# Spotin para PC (Linux)
+# Spotin para Linux
 
 La versión de escritorio de Spotin: nativa, en Rust, con la interfaz en [Slint](https://slint.dev) dibujada
 por el procesador. No lleva navegador dentro.
