@@ -12,7 +12,7 @@ class EtiquetasTest {
 
     private fun u32(v: Int) = ByteBuffer.allocate(4).putInt(v).array()
     private fun caja(tipo: String, cuerpo: ByteArray) = u32(8 + cuerpo.size) + tipo.toByteArray() + cuerpo
-    private fun tmp(ext: String, b: ByteArray) = File.createTempFile("t", ".$ext").apply { writeBytes(b); deleteOnExit() }
+    private fun tmp(ext: String, b: ByteArray) = File.createTempFile("spotin", ".$ext").apply { writeBytes(b); deleteOnExit() }
     private fun ByteArray.indexOf(s: ByteArray): Int = (0..size - s.size).firstOrNull { i -> s.indices.all { this[i + it] == s[it] } } ?: -1
     private fun etiquetar(f: File) = ByteArrayOutputStream().also { assertTrue(Etiquetas.copiar(f, it, datos)) }.toByteArray()
 
