@@ -1,0 +1,63 @@
+# Los pasos de la prueba de la interfaz. Se lanza con pruebas/probar.sh.
+tam 1440 900
+hasta cargado 30000
+espera 2500
+foto FOTOS/01-inicio.png
+ram en Inicio
+cuenta-falsa
+hasta biblioteca 25000
+espera 2000
+foto FOTOS/02-biblioteca.png
+ir lista 37i9dQZF1DXcBWIGoYBM5M
+hasta cargado
+espera 2000
+foto FOTOS/03-lista.png
+tocar
+espera 9000
+estado
+foto FOTOS/04-tocando.png
+ram con una lista
+alto 900
+espera 900
+foto FOTOS/05-abajo.png
+panel 2
+espera 900
+foto FOTOS/06-cola.png
+panel 1
+buscar estopa
+hasta cargado
+espera 2000
+foto FOTOS/07-buscar.png
+filtro 3
+hasta cargado
+espera 1500
+foto FOTOS/08-albumes.png
+ir artista 7ltDVBr6mKbRvohxheJ9h1
+hasta cargado
+espera 2500
+foto FOTOS/09-artista.png
+ir album 355bjCHzRJztCzaG5Za4gq
+hasta cargado
+espera 1800
+foto FOTOS/10-album.png
+derecho 700 560
+espera 500
+foto FOTOS/11-menu.png
+tecla esc
+ir explorar
+hasta cargado
+espera 2000
+foto FOTOS/12-explorar.png
+ir ajustes
+espera 700
+foto FOTOS/13-ajustes.png
+ir inicio
+hasta cargado
+espera 6000
+ram después de todo
+estado
+tam 820 600
+ir lista 37i9dQZF1DXcBWIGoYBM5M
+hasta cargado
+espera 1500
+foto FOTOS/14-pequena.png

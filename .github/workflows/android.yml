@@ -1,0 +1,117 @@
+name: Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['android/**', '.github/workflows/android.yml']
+  pull_request:
+    paths: ['android/**', '.github/workflows/android.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'   # el paquete 'tools' ya no existe y rompía el paso
+
+      - name: Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compilar APK
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease --stacktrace
+
+      - name: Subir APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: spotin-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          retention-days: 30
+
+
+      # AGP 9 solo trae tests unitarios para la variante debug
+      - name: Tests de los enlaces (spotin:// y spotify:)
+        run: ./gradlew :app:testDebugUnitTest --tests "com.music.spotui.util.SpotifyDeepLinkTest"
+
+  # Abre la app en un Android de verdad (emulador) y falla si se cierra al arrancar
+  abrir:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: spotin-apk
+      - run: mv *.apk Spotin.apk
+
+      - name: Abrir en Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb install -r Spotin.apk
+            adb logcat -c
+            adb shell monkey -p com.music.spotin -c android.intent.category.LAUNCHER 1 || adb shell monkey -p $(adb shell pm list packages | grep -i spot | head -1 | cut -d: -f2 | tr -d '\r') -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d '*:E' | grep -iE "AndroidRuntime|FATAL|Exception|Caused by|at com\.music" | head -150 >> crash.txt || true
+            echo "===== FALLO =====" ; cat crash.txt
+            if grep -q "com.music.spotin" crash.txt; then echo "Spotin se cierra al abrir"; exit 1; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crash
+          path: crash.txt
+
+  publicar:
+    needs: abrir
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: spotin-apk
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv *.apk Spotin.apk
+          gh release delete android --yes --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create android Spotin.apk -R ${{ github.repository }} --target "$GITHUB_SHA" --latest \
+            --title "Spotin para Android" \
+            --notes "Última versión para Android, compilada y probada automáticamente. Descarga **Spotin.apk** e instálala en el móvil."

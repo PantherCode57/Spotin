@@ -1,0 +1,574 @@
+// Las piezas pequeñas que se repiten.
+import { T, I, E, A, Tarjeta, Fila, Opcion } from "tema.slint";
+
+// Un texto que se puede pulsar; se subraya al pasar por encima.
+export component Enlace inherits Rectangle {
+    in property <string> texto;
+    in property <length> talla: 14px;
+    in property <int> peso: 400;
+    in property <color> tinta: T.suave;
+    in property <color> tinta-encima: T.texto;
+    in property <bool> vivo: true;
+    callback pulsado();
+    horizontal-stretch: 0;
+    min-width: 0;
+    preferred-width: t.preferred-width;
+    height: t.preferred-height;
+    clip: true;
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-action-default => { root.pulsado(); }
+    t := Text {
+        width: parent.width;
+        text: root.texto;
+        color: a.has-hover && root.vivo ? root.tinta-encima : root.tinta;
+        font-size: root.talla;
+        font-weight: root.peso;
+        overflow: elide;
+        wrap: no-wrap;
+    }
+    if a.has-hover && root.vivo: Rectangle {
+        y: t.height - 2px;
+        height: 1px;
+        width: min(t.preferred-width, parent.width);
+        background: root.tinta-encima;
+    }
+    a := TouchArea {
+        enabled: root.vivo;
+        width: min(t.preferred-width, parent.width);
+        mouse-cursor: root.vivo ? pointer : default;
+        clicked => { root.pulsado(); }
+    }
+}
+
+export component BotonIcono inherits Rectangle {
+    in property <image> icono;
+    in property <length> tam: 16px;
+    in property <bool> activo;
+    in property <bool> punto;
+    in property <bool> vivo: true;
+    in property <string> nombre;
+    in property <color> tinta: T.suave;
+    in property <color> tinta-encima: T.texto;
+    callback pulsado();
+    callback pulsado-en(length, length);
+    width: 32px;
+    height: 32px;
+    accessible-role: button;
+    accessible-label: root.nombre;
+    accessible-enabled: root.vivo;
+    accessible-action-default => { root.pulsado(); root.pulsado-en(self.absolute-position.x, self.absolute-position.y + self.height); }
+    Image {
+        source: root.icono;
+        width: root.tam * (a.pressed ? 0.94 : 1);
+        height: self.width;
+        colorize: root.activo ? T.acento : a.has-hover && root.vivo ? root.tinta-encima : root.tinta;
+        opacity: root.vivo ? 1 : 0.35;
+    }
+    if root.punto && root.activo: Rectangle {
+        x: (parent.width - 4px) / 2;
+        y: parent.height - 4px;
+        width: 4px;
+        height: 4px;
+        border-radius: 2px;
+        background: T.acento;
+    }
+    if f.has-focus: Rectangle { border-radius: root.width / 2; border-width: 2px; border-color: white; }
+    f := FocusScope {
+        focus-on-click: false;
+        enabled: root.vivo;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.pulsado();
+                root.pulsado-en(root.absolute-position.x, root.absolute-position.y + root.height);
+                return accept;
+            }
+            reject
+        }
+        a := TouchArea {
+            enabled: root.vivo;
+            mouse-cursor: root.vivo ? pointer : default;
+            clicked => {
+                root.pulsado();
+                root.pulsado-en(root.absolute-position.x, root.absolute-position.y + root.height);
+            }
+        }
+    }
+}
+
+// El botón redondo de reproducir.
+export component Redondo inherits Rectangle {
+    in property <length> tam: 48px;
+    in property <bool> pausa;
+    in property <color> fondo: T.acento;
+    in property <string> nombre: "Reproducir";
+    in property <bool> espera;
+    in property <bool> vivo: true;
+    callback pulsado();
+    property <length> d: root.tam * (a.pressed ? 0.97 : a.has-hover && root.vivo ? 1.04 : 1);
+    width: root.tam;
+    height: root.tam;
+    accessible-role: button;
+    accessible-label: root.pausa ? "Pausar" : root.nombre;
+    accessible-action-default => { root.pulsado(); }
+    Rectangle {
+        width: root.d;
+        height: root.d;
+        border-radius: self.width / 2;
+        background: a.has-hover && root.vivo ? root.fondo.brighter(8%) : root.fondo;
+        opacity: root.vivo ? 1 : 0.35;
+        if !root.espera: Image { source: root.pausa ? I.pausa : I.play; width: root.tam * 0.5; height: self.width; colorize: black; }
+        if root.espera: HorizontalLayout {
+            padding: root.tam * 0.24;
+            spacing: root.tam * 0.06;
+            for n in 3: Rectangle {
+                Rectangle { width: root.tam * 0.13; height: self.width; border-radius: self.width / 2; background: Math.mod(E.latido, 3) == n ? black : #00000055; }
+            }
+        }
+    }
+    if f.has-focus: Rectangle { border-radius: root.width / 2; border-width: 2px; border-color: white; }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.pulsado(); return accept; } reject }
+        a := TouchArea { enabled: root.vivo; mouse-cursor: root.vivo ? pointer : default; clicked => { root.pulsado(); } }
+    }
+}
+
+export component Pastilla inherits Rectangle {
+    in property <string> texto;
+    in property <bool> elegido;
+    in property <length> lado: 12px;
+    callback pulsado();
+    height: 32px;
+    min-width: t.preferred-width + 2 * root.lado;
+    horizontal-stretch: 0;
+    border-radius: 16px;
+    background: root.elegido ? white : a.has-hover ? #ffffff24 : #ffffff14;
+    accessible-role: button;
+    accessible-label: root.texto;
+    accessible-action-default => { root.pulsado(); }
+    t := Text { text: root.texto; font-size: 14px; color: root.elegido ? black : white; vertical-alignment: center; }
+    if f.has-focus: Rectangle { border-radius: 16px; border-width: 2px; border-color: white; }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.pulsado(); return accept; } reject }
+        a := TouchArea { mouse-cursor: pointer; clicked => { root.pulsado(); } }
+    }
+}
+
+export component Boton inherits Rectangle {
+    in property <string> texto;
+    in property <color> fondo: white;
+    in property <color> tinta: black;
+    in property <bool> borde;
+    callback pulsado();
+    height: 34px;
+    min-width: t.preferred-width + 36px;
+    horizontal-stretch: 0;
+    border-radius: self.height / 2;
+    background: root.borde ? transparent : a.has-hover ? root.fondo.darker(6%) : root.fondo;
+    border-width: root.borde ? 1px : 0px;
+    border-color: a.has-hover ? white : #7c7c7c;
+    accessible-role: button;
+    accessible-label: root.texto;
+    accessible-action-default => { root.pulsado(); }
+    t := Text { text: root.texto; font-size: 14px; font-weight: 700; color: root.borde ? white : root.tinta; }
+    if f.has-focus: Rectangle { border-radius: root.height / 2; border-width: 2px; border-color: root.borde ? white : T.acento; }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.pulsado(); return accept; } reject }
+        a := TouchArea { mouse-cursor: pointer; clicked => { root.pulsado(); } }
+    }
+}
+
+export component Portada inherits Rectangle {
+    in property <image> foto;
+    in property <bool> hay;
+    in property <bool> redonda;
+    in property <bool> gustos;
+    in property <length> radio: 4px;
+    in property <length> icono: root.width * 0.42;
+    if root.gustos: Rectangle {
+        border-radius: root.redonda ? root.width / 2 : root.radio;
+        background: @linear-gradient(135deg, #450af5 0%, #8e8ee5 60%, #c4efd9 100%);
+        Image { source: I.corazon; width: root.icono; height: self.width; colorize: white; }
+    }
+    if !root.gustos && !root.hay: Rectangle {
+        border-radius: root.redonda ? root.width / 2 : root.radio;
+        background: T.resalte;
+        Image { source: root.redonda ? I.persona : I.nota; width: root.icono; height: self.width; colorize: #7f7f7f; }
+    }
+    if !root.gustos && root.hay: Image { source: root.foto; width: root.width; height: root.height; image-fit: fill; }
+}
+
+// Una barra que se arrastra, de 0 a 1.
+export component Deslizador inherits Rectangle {
+    in property <float> valor;
+    in property <bool> vivo: true;
+    in property <string> nombre;
+    callback mueve(float);
+    callback suelta(float);
+    property <bool> arrastra;
+    property <float> va;
+    property <float> k: root.arrastra ? root.va : max(0, min(1, root.valor));
+    height: 16px;
+    accessible-role: slider;
+    accessible-label: root.nombre;
+    accessible-value: round(root.k * 100);
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+    Rectangle { height: 4px; border-radius: 2px; background: #ffffff4d; }
+    Rectangle { x: 0; height: 4px; width: parent.width * root.k; border-radius: 2px; background: a.has-hover || root.arrastra ? T.acento : white; }
+    if a.has-hover || root.arrastra: Rectangle { x: parent.width * root.k - 6px; width: 12px; height: 12px; border-radius: 6px; background: white; }
+    a := TouchArea {
+        enabled: root.vivo;
+        mouse-cursor: pointer;
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.left) {
+                if (e.kind == PointerEventKind.down) {
+                    root.va = max(0, min(1, self.mouse-x / self.width));
+                    root.arrastra = true;
+                    root.mueve(root.va);
+                } else if (e.kind == PointerEventKind.up && root.arrastra) {
+                    root.arrastra = false;
+                    root.suelta(root.va);
+                } else if (e.kind == PointerEventKind.cancel) {
+                    root.arrastra = false;
+                }
+            }
+        }
+        moved => {
+            if (root.arrastra) {
+                root.va = max(0, min(1, self.mouse-x / self.width));
+                root.mueve(root.va);
+            }
+        }
+        scroll-event(e) => {
+            root.suelta(max(0, min(1, root.valor + (e.delta-y > 0 ? 0.05 : -0.05))));
+            accept
+        }
+    }
+}
+
+// La barra de desplazamiento de una lista.
+export component Barra inherits Rectangle {
+    in property <length> visto;
+    in property <length> total;
+    in-out property <length> sitio; // de 0 hacia abajo, en negativo, como un Flickable
+    width: 12px;
+    visible: root.total > root.visto + 1px;
+    property <length> alto: max(36px, root.visto * (root.visto / max(1px, root.total)));
+    property <length> hueco: max(1px, root.height - root.alto);
+    property <length> cae: root.hueco * (-root.sitio / max(1px, root.total - root.visto));
+    Rectangle {
+        x: 3px;
+        y: root.cae;
+        width: 6px;
+        height: root.alto;
+        border-radius: 3px;
+        background: a.pressed ? #ffffffb0 : a.has-hover ? #ffffff80 : #ffffff48;
+    }
+    a := TouchArea {
+        property <length> agarre;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) {
+                self.agarre = self.mouse-y >= root.cae && self.mouse-y <= root.cae + root.alto ? self.mouse-y - root.cae : root.alto / 2;
+                root.sitio = -max(0px, min(root.total - root.visto, (self.mouse-y - self.agarre) / root.hueco * (root.total - root.visto)));
+            }
+        }
+        moved => {
+            if (self.pressed) {
+                root.sitio = -max(0px, min(root.total - root.visto, (self.mouse-y - self.agarre) / root.hueco * (root.total - root.visto)));
+            }
+        }
+    }
+}
+
+// La raya entre dos paneles, que cambia el ancho.
+export component Tirador inherits TouchArea {
+    in property <length> ancho;
+    in property <length> minimo;
+    in property <length> maximo;
+    in property <float> sentido: 1;
+    callback pone(length);
+    property <length> x0;
+    property <length> a0;
+    width: 8px;
+    mouse-cursor: col-resize;
+    pointer-event(e) => {
+        if (e.kind == PointerEventKind.down) {
+            self.x0 = self.absolute-position.x + self.mouse-x;
+            self.a0 = root.ancho;
+        }
+    }
+    moved => {
+        if (self.pressed) {
+            root.pone(max(root.minimo, min(root.maximo, root.a0 + (self.absolute-position.x + self.mouse-x - self.x0) * root.sentido)));
+        }
+    }
+    Rectangle { x: 3.5px; y: 8px; width: 1px; height: parent.height - 16px; background: root.pressed ? white : root.has-hover ? #ffffff66 : transparent; }
+}
+
+export component TarjetaGrande inherits Rectangle {
+    in property <Tarjeta> d;
+    // En píxeles enteros, para que la carátula no se estire
+    property <length> foto: floor((root.width - 24px) / 1phx) * 1phx;
+    property <bool> encima: a.has-hover || p.encima;
+    height: root.foto + 24px + 8px + 22px + 40px;
+    border-radius: 6px;
+    background: root.encima ? #ffffff12 : transparent;
+    accessible-role: button;
+    accessible-label: root.d.titulo;
+    accessible-action-default => { A.abrir(root.d.id); }
+    a := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { A.abrir(root.d.id); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                A.menu-cosa(root.d.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    Portada { x: 12px; y: 12px; width: root.foto; height: root.foto; foto: root.d.foto; hay: root.d.hay-foto; redonda: root.d.redonda; gustos: root.d.gustos; radio: 6px; }
+    Text { x: 12px; y: root.foto + 20px; width: root.foto; text: root.d.titulo; font-size: 16px; font-weight: 500; color: T.texto; overflow: elide; }
+    Text { x: 12px; y: root.foto + 43px; width: root.foto; height: 40px; text: root.d.detalle; font-size: 14px; color: T.suave; overflow: elide; wrap: word-wrap; vertical-alignment: top; }
+    p := Rectangle {
+        out property <bool> encima: r.has-hover;
+        x: root.foto + 12px - 56px;
+        y: root.foto + 12px - 56px;
+        width: 48px;
+        height: 48px;
+        r := TouchArea { mouse-cursor: pointer; clicked => { A.tocar(root.d.id); } }
+        if root.encima || root.d.suena: Redondo { tam: 48px; pausa: root.d.suena && E.sonando; nombre: "Reproducir " + root.d.titulo; pulsado => { A.tocar(root.d.id); } }
+    }
+}
+
+export component Atajo inherits Rectangle {
+    in property <Tarjeta> d;
+    property <bool> encima: a.has-hover || r.has-hover;
+    height: 48px;
+    border-radius: 4px;
+    clip: true;
+    background: root.encima ? #ffffff33 : #ffffff1a;
+    accessible-role: button;
+    accessible-label: root.d.titulo;
+    accessible-action-default => { A.abrir(root.d.id); }
+    a := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { A.abrir(root.d.id); }
+        changed has-hover => { if (self.has-hover) { A.senalar(root.d.id); } }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                A.menu-cosa(root.d.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    Portada { x: 0; width: 48px; height: 48px; foto: root.d.foto; hay: root.d.hay-foto; gustos: root.d.gustos; redonda: root.d.redonda; radio: 0px; icono: 20px; }
+    Text { x: 56px; width: parent.width - 56px - (root.encima || root.d.suena ? 48px : 8px); height: parent.height; text: root.d.titulo; font-size: 14px; font-weight: 700; color: white; overflow: elide; wrap: word-wrap; vertical-alignment: center; }
+    Rectangle {
+        x: parent.width - 40px;
+        width: 32px;
+        height: 32px;
+        r := TouchArea { mouse-cursor: pointer; clicked => { A.tocar(root.d.id); } }
+        if root.encima || root.d.suena: Redondo { tam: 32px; pausa: root.d.suena && E.sonando; nombre: "Reproducir " + root.d.titulo; pulsado => { A.tocar(root.d.id); } }
+    }
+}
+
+export component Explicita inherits Rectangle {
+    width: 16px;
+    height: 16px;
+    border-radius: 2px;
+    background: #b3b3b3;
+    accessible-role: text;
+    accessible-label: "Explícita";
+    Text { text: "E"; font-size: 9px; font-weight: 700; color: black; }
+}
+
+// Las cuatro rayas que se mueven junto a lo que suena.
+component Ondas inherits Rectangle {
+    width: 16px;
+    height: 14px;
+    for n in 4: Rectangle {
+        x: n * 4.5px;
+        width: 2.5px;
+        property <float> k: 0.3 + 0.7 * abs(Math.sin((E.latido * (37 + n * 23) + n * 80) * 1deg));
+        height: parent.height * self.k;
+        y: parent.height - self.height;
+        background: T.acento;
+    }
+}
+
+export component FilaCancion inherits Rectangle {
+    in property <Fila> d;
+    in property <bool> foto;
+    in property <bool> album;
+    in property <bool> extra;
+    in property <bool> extra-derecha;
+    in property <bool> artista: true;
+    property <bool> encima: a.has-hover || g.encima || m.encima || ta.encima || al.encima || pl.has-hover;
+    // Los anchos: número, título, (álbum), (fecha o reproducciones) y lo del final
+    property <length> libre: root.width - 32px - 28px - 16px - 132px - 16px - (root.album ? 16px : 0px) - (root.extra ? 16px : 0px);
+    property <float> partes: 6 + (root.album ? 4 : 0) + (root.extra ? 3 : 0);
+    property <length> w-titulo: root.libre * (6 / root.partes);
+    property <length> w-album: root.album ? root.libre * (4 / root.partes) : 0px;
+    property <length> w-extra: root.extra ? root.libre * (3 / root.partes) : 0px;
+    property <length> x-titulo: 60px;
+    property <length> x-album: root.x-titulo + root.w-titulo + 16px;
+    property <length> x-extra: root.x-album + (root.album ? root.w-album + 16px : 0px);
+    property <length> x-fin: root.width - 16px - 132px;
+    height: 56px;
+    border-radius: 4px;
+    background: root.d.elegida ? #ffffff4d : root.encima ? #ffffff1a : transparent;
+    opacity: root.d.apagada ? 0.45 : 1;
+    accessible-role: list-item;
+    accessible-label: root.d.titulo + ", " + root.d.artistas;
+    accessible-action-default => { A.fila-tocar(root.d.indice); }
+
+    a := TouchArea {
+        clicked => { A.fila-elegir(root.d.indice); }
+        double-clicked => { A.fila-tocar(root.d.indice); }
+        pointer-event(e) => {
+            if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                A.fila-menu(root.d.indice, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+    Rectangle {
+        x: 16px;
+        width: 28px;
+        height: 28px;
+        if !root.encima && !(root.d.suena && E.sonando): Text { text: root.d.num; font-size: 16px; color: root.d.suena ? T.acento : T.suave; }
+        if !root.encima && root.d.suena && E.sonando: Ondas {}
+        if root.encima: Image { source: root.d.suena && E.sonando ? I.pausa : I.play; width: 16px; height: 16px; colorize: white; }
+        pl := TouchArea { mouse-cursor: pointer; clicked => { A.fila-tocar(root.d.indice); } }
+    }
+    if root.foto: Portada { x: root.x-titulo; width: 40px; height: 40px; foto: root.d.foto; hay: root.d.hay-foto; }
+    Rectangle {
+        property <length> sangria: root.foto ? 52px : 0px;
+        x: root.x-titulo + self.sangria;
+        width: root.w-titulo - self.sangria;
+        height: root.artista ? 42px : 22px;
+        Text { x: 0; y: 0; width: parent.width; text: root.d.titulo; font-size: 16px; color: root.d.suena ? T.acento : white; overflow: elide; }
+        if root.artista && root.d.explicita: Explicita { x: 0; y: 23px; }
+    }
+    ta := Rectangle {
+        out property <bool> encima: en.has-hover;
+        x: root.x-titulo + (root.foto ? 52px : 0px) + (root.d.explicita ? 22px : 0px);
+        y: 29px;
+        width: root.x-titulo + root.w-titulo - self.x;
+        height: 20px;
+        visible: root.artista;
+        ten := Text { x: 0; width: parent.width; text: root.d.artistas; font-size: 14px; color: root.encima ? white : T.suave; overflow: elide; }
+        if en.has-hover: Rectangle { x: 0; y: 17px; height: 1px; width: min(ten.preferred-width, parent.width); background: white; }
+        en := TouchArea { x: 0; width: min(ten.preferred-width, parent.width); mouse-cursor: pointer; clicked => { A.fila-artista(root.d.indice); } }
+    }
+    al := Rectangle {
+        out property <bool> encima: ea.has-hover;
+        x: root.x-album;
+        width: root.w-album;
+        height: 20px;
+        visible: root.album;
+        tal := Text { x: 0; width: parent.width; text: root.d.album; font-size: 14px; color: root.encima ? white : T.suave; overflow: elide; }
+        if ea.has-hover: Rectangle { x: 0; y: 17px; height: 1px; width: min(tal.preferred-width, parent.width); background: white; }
+        ea := TouchArea { x: 0; enabled: root.album; width: min(tal.preferred-width, parent.width); mouse-cursor: pointer; clicked => { A.fila-album(root.d.indice); } }
+    }
+    if root.extra: Text { x: root.x-extra; width: root.w-extra; text: root.d.extra; font-size: 14px; color: T.suave; overflow: elide; horizontal-alignment: root.extra-derecha ? right : left; }
+    g := Rectangle {
+        out property <bool> encima: tg.has-hover;
+        x: root.x-fin;
+        width: 32px;
+        height: 32px;
+        if root.encima || root.d.guardada: Image { source: root.d.guardada ? I.guardado : I.guardar; width: 16px; height: 16px; colorize: root.d.guardada ? T.acento : tg.has-hover ? white : T.suave; }
+        tg := TouchArea { mouse-cursor: pointer; clicked => { A.fila-guardar(root.d.indice); } }
+        accessible-role: button;
+        accessible-label: root.d.guardada ? "Quitar de Canciones que te gustan" : "Guardar en Canciones que te gustan";
+        accessible-action-default => { A.fila-guardar(root.d.indice); }
+    }
+    Text { x: root.x-fin + 32px; width: 56px; text: root.d.tiempo; font-size: 14px; color: T.suave; horizontal-alignment: right; }
+    m := Rectangle {
+        out property <bool> encima: tm.has-hover;
+        x: root.x-fin + 100px;
+        width: 32px;
+        height: 32px;
+        if root.encima: Image { source: I.puntos; width: 18px; height: 18px; colorize: tm.has-hover ? white : T.suave; }
+        tm := TouchArea { mouse-cursor: pointer; clicked => { A.fila-menu(root.d.indice, self.absolute-position.x, self.absolute-position.y + 32px); } }
+        accessible-role: button;
+        accessible-label: "Más opciones de " + root.d.titulo;
+        accessible-action-default => { A.fila-menu(root.d.indice, self.absolute-position.x, self.absolute-position.y + 32px); }
+    }
+}
+
+export component Campo inherits Rectangle {
+    in property <string> pista;
+    in-out property <string> texto <=> t.text;
+    out property <bool> enfocado: t.has-focus;
+    callback cambia(string);
+    callback acepta(string);
+    callback escapa();
+    public function enfocar() { t.focus(); t.select-all(); }
+    height: 36px;
+    border-radius: 4px;
+    background: #ffffff1a;
+    border-width: t.has-focus ? 1px : 0px;
+    border-color: white;
+    accessible-role: text-input;
+    accessible-label: root.pista;
+    Text { x: 12px; width: parent.width - 24px; text: root.pista; color: #a7a7a7; font-size: 14px; visible: t.text == ""; overflow: elide; }
+    Rectangle {
+        x: 12px;
+        width: parent.width - 24px;
+        clip: true;
+        t := TextInput {
+            accessible-role: none;
+            width: parent.width;
+            single-line: true;
+            vertical-alignment: center;
+            font-size: 14px;
+            color: white;
+            selection-background-color: T.acento.with-alpha(0.5);
+            selection-foreground-color: white;
+            edited => { root.cambia(self.text); }
+            accepted => { root.acepta(self.text); }
+            key-pressed(e) => { if (e.text == Key.Escape) { root.escapa(); return accept; } reject }
+        }
+    }
+}
+
+export component FilaMenu inherits Rectangle {
+    in property <Opcion> d;
+    callback pulsado();
+    height: root.d.raya ? 9px : 40px;
+    border-radius: 2px;
+    background: !root.d.raya && a.has-hover ? #ffffff1a : transparent;
+    accessible-role: button;
+    accessible-label: root.d.texto;
+    accessible-action-default => { root.pulsado(); }
+    if root.d.raya: Rectangle { x: 0; height: 1px; background: #ffffff1a; }
+    if root.d.hay-icono: Image { x: 12px; source: root.d.icono; width: 16px; height: 16px; colorize: a.has-hover ? white : #e0e0e0; }
+    if !root.d.raya: Text { x: root.d.hay-icono ? 40px : 12px; width: parent.width - self.x - 28px; text: root.d.texto; font-size: 14px; color: root.d.apagada ? #7f7f7f : white; overflow: elide; }
+    if root.d.sub: Image { x: parent.width - 26px; source: I.adelante; width: 14px; height: 14px; colorize: T.suave; }
+    if root.d.marcada: Image { x: parent.width - 28px; source: I.ok; width: 16px; height: 16px; colorize: T.acento; }
+    a := TouchArea { enabled: !root.d.raya && !root.d.apagada; mouse-cursor: pointer; clicked => { root.pulsado(); } }
+}
+
+export component Interruptor inherits Rectangle {
+    in property <bool> si;
+    in property <string> nombre;
+    callback cambia(bool);
+    width: 42px;
+    height: 24px;
+    border-radius: 12px;
+    background: root.si ? T.acento : #535353;
+    animate background { duration: T.rapido; }
+    accessible-role: switch;
+    accessible-label: root.nombre;
+    accessible-checked: root.si;
+    accessible-action-default => { root.cambia(!root.si); }
+    Rectangle { x: root.si ? 21px : 3px; width: 18px; height: 18px; border-radius: 9px; background: white; animate x { duration: T.rapido; } }
+    if f.has-focus: Rectangle { border-radius: 12px; border-width: 2px; border-color: white; }
+    f := FocusScope {
+        focus-on-click: false;
+        key-pressed(e) => { if (e.text == Key.Return || e.text == " ") { root.cambia(!root.si); return accept; } reject }
+        TouchArea { mouse-cursor: pointer; clicked => { root.cambia(!root.si); } }
+    }
+}

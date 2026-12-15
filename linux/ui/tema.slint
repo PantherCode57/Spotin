@@ -1,0 +1,375 @@
+// Los colores, lo que enseña la interfaz y lo que se le puede pedir a Spotin.
+
+export global T {
+    in-out property <color> acento: #1ed760;
+    in-out property <color> fondo: #000000;
+    in-out property <color> panel: #121212;
+    in-out property <color> encima: #1f1f1f;
+    in-out property <color> resalte: #2a2a2a;
+    out property <color> texto: #ffffff;
+    out property <color> suave: #b3b3b3;
+    out property <duration> rapido: 120ms;
+}
+
+export global I {
+    out property <image> casa: @image-url("iconos/casa.svg");
+    out property <image> casa-llena: @image-url("iconos/casa-llena.svg");
+    out property <image> lupa: @image-url("iconos/lupa.svg");
+    out property <image> explorar: @image-url("iconos/explorar.svg");
+    out property <image> biblioteca: @image-url("iconos/biblioteca.svg");
+    out property <image> mas: @image-url("iconos/mas.svg");
+    out property <image> atras: @image-url("iconos/atras.svg");
+    out property <image> adelante: @image-url("iconos/adelante.svg");
+    out property <image> play: @image-url("iconos/play.svg");
+    out property <image> pausa: @image-url("iconos/pausa.svg");
+    out property <image> siguiente: @image-url("iconos/siguiente.svg");
+    out property <image> anterior: @image-url("iconos/anterior.svg");
+    out property <image> aleatorio: @image-url("iconos/aleatorio.svg");
+    out property <image> repetir: @image-url("iconos/repetir.svg");
+    out property <image> repetir1: @image-url("iconos/repetir1.svg");
+    out property <image> volumen: @image-url("iconos/volumen.svg");
+    out property <image> volumen-medio: @image-url("iconos/volumen-medio.svg");
+    out property <image> volumen-bajo: @image-url("iconos/volumen-bajo.svg");
+    out property <image> mudo: @image-url("iconos/mudo.svg");
+    out property <image> micro: @image-url("iconos/micro.svg");
+    out property <image> cola: @image-url("iconos/cola.svg");
+    out property <image> panel: @image-url("iconos/panel.svg");
+    out property <image> completa: @image-url("iconos/completa.svg");
+    out property <image> salir-completa: @image-url("iconos/salir-completa.svg");
+    out property <image> guardado: @image-url("iconos/guardado.svg");
+    out property <image> guardar: @image-url("iconos/guardar.svg");
+    out property <image> corazon: @image-url("iconos/corazon.svg");
+    out property <image> puntos: @image-url("iconos/puntos.svg");
+    out property <image> reloj: @image-url("iconos/reloj.svg");
+    out property <image> equis: @image-url("iconos/equis.svg");
+    out property <image> ventana-min: @image-url("iconos/ventana-min.svg");
+    out property <image> ventana-max: @image-url("iconos/ventana-max.svg");
+    out property <image> ventana-rest: @image-url("iconos/ventana-rest.svg");
+    out property <image> persona: @image-url("iconos/persona.svg");
+    out property <image> disco: @image-url("iconos/disco.svg");
+    out property <image> enlace: @image-url("iconos/enlace.svg");
+    out property <image> radio: @image-url("iconos/radio.svg");
+    out property <image> basura: @image-url("iconos/basura.svg");
+    out property <image> fijado: @image-url("iconos/fijado.svg");
+    out property <image> verificado: @image-url("iconos/verificado.svg");
+    out property <image> ajustes: @image-url("iconos/ajustes.svg");
+    out property <image> salir: @image-url("iconos/salir.svg");
+    out property <image> lista: @image-url("iconos/lista.svg");
+    out property <image> nota: @image-url("iconos/nota.svg");
+    out property <image> encolar: @image-url("iconos/encolar.svg");
+    out property <image> ok: @image-url("iconos/ok.svg");
+    out property <image> arriba: @image-url("iconos/flecha-arriba.svg");
+    out property <image> abajo: @image-url("iconos/flecha-abajo.svg");
+    out property <image> chispa: @image-url("iconos/chispa.svg");
+    out property <image> vinilo: @image-url("vinilo.png");
+    out property <image> vinilo-grande: @image-url("vinilo-grande.png");
+}
+
+export enum Vista { estantes, pagina, rejilla, categorias, letra, ajustes }
+
+export struct Tarjeta {
+    id: int,
+    titulo: string,
+    detalle: string,
+    foto: image,
+    hay-foto: bool,
+    redonda: bool,
+    gustos: bool,
+    suena: bool,
+}
+export struct Estante { titulo: string, todo: bool, items: [Tarjeta] }
+export struct Fila {
+    indice: int,
+    num: string,
+    titulo: string,
+    artistas: string,
+    album: string,
+    extra: string,
+    tiempo: string,
+    foto: image,
+    hay-foto: bool,
+    explicita: bool,
+    guardada: bool,
+    suena: bool,
+    elegida: bool,
+    apagada: bool,
+}
+export struct FilaBib {
+    indice: int,
+    titulo: string,
+    detalle: string,
+    foto: image,
+    hay-foto: bool,
+    redonda: bool,
+    gustos: bool,
+    fijado: bool,
+    aqui: bool,
+    suena: bool,
+}
+// clase: 0 título, 1 la que suena, 2 puesta a mano, 3 después, 4 ya escuchada
+export struct FilaCola { clase: int, indice: int, titulo: string, artistas: string, foto: image, hay-foto: bool, explicita: bool }
+export struct Opcion { id: int, texto: string, icono: image, hay-icono: bool, raya: bool, sub: bool, marcada: bool, apagada: bool }
+export struct Chip { texto: string, elegido: bool }
+export struct Cuadro { titulo: string, color: color, foto: image, hay-foto: bool }
+export struct Ajuste {
+    // 0 sección, 1 texto, 2 interruptor, 3 elección, 4 deslizador, 5 colores, 6 botón
+    clase: int,
+    clave: string,
+    titulo: string,
+    detalle: string,
+    si: bool,
+    valor: float,
+    valor-texto: string,
+    colores: [color],
+    cual: int,
+}
+
+// Lo que se ve
+export global E {
+    in-out property <Vista> vista: Vista.estantes;
+    in-out property <bool> cargando;
+    in-out property <string> fallo;
+    in-out property <string> fallo-boton;
+    in-out property <bool> hay-atras;
+    in-out property <bool> hay-adelante;
+    in-out property <bool> en-inicio: true;
+    in-out property <bool> en-explorar;
+    // Cambia al ir a otra pantalla: el centro vuelve a la altura que diga Rust
+    in-out property <length> alto-centro;
+
+    in-out property <bool> dentro;
+    in-out property <string> cuenta;
+    in-out property <string> inicial;
+    in-out property <image> cuenta-foto;
+    in-out property <bool> hay-cuenta-foto;
+
+    in-out property <string> busqueda;
+    in-out property <[Chip]> filtros;
+
+    in-out property <int> bib-estado; // 0 sin cuenta, 1 cargando, 2 lista, 3 error
+    in-out property <string> bib-error;
+    in-out property <[FilaBib]> bib;
+    in-out property <int> bib-total;
+    in-out property <[Chip]> bib-chips;
+    in-out property <string> bib-orden: "Recientes";
+    in-out property <bool> bib-cerrada;
+    in-out property <length> bib-ancho: 320px;
+
+    in-out property <string> saludo;
+    in-out property <color> tinte: #333333;
+    in-out property <[Tarjeta]> atajos;
+    in-out property <[Estante]> estantes;
+    in-out property <bool> titulo-grande;
+    in-out property <bool> hay-mejor;
+    in-out property <Tarjeta> mejor;
+    in-out property <string> mejor-clase;
+    in-out property <string> titulo-rejilla;
+    in-out property <[Tarjeta]> rejilla;
+    in-out property <[Cuadro]> cuadros;
+    in-out property <[Chip]> recientes;
+
+    in-out property <string> cab-encima;
+    in-out property <string> cab-titulo;
+    in-out property <length> cab-talla: 72px;
+    in-out property <string> cab-desc;
+    in-out property <string> cab-dueno;
+    in-out property <string> cab-meta;
+    in-out property <image> cab-foto;
+    in-out property <bool> hay-cab-foto;
+    in-out property <image> cab-dueno-foto;
+    in-out property <bool> hay-cab-dueno-foto;
+    in-out property <bool> cab-redonda;
+    in-out property <bool> cab-gustos;
+    in-out property <image> cab-banda;
+    in-out property <bool> hay-cab-banda;
+    in-out property <bool> cab-verificado;
+    in-out property <color> cab-color: #535353;
+    in-out property <bool> es-artista;
+    in-out property <bool> hay-cabecera;
+    in-out property <bool> cab-guardada;
+    in-out property <bool> cab-guardable;
+    in-out property <bool> cab-suena;
+    in-out property <string> cab-orden: "Orden de la lista";
+    in-out property <string> cab-buscar;
+    in-out property <[Fila]> filas;
+    in-out property <int> filas-total;
+    in-out property <bool> filas-foto;
+    in-out property <bool> filas-album;
+    in-out property <string> filas-extra;
+    in-out property <bool> filas-sin-cabeza;
+    in-out property <bool> filas-sin-artista;
+    in-out property <string> filas-titulo;
+    in-out property <string> filas-mas;
+    in-out property <string> pie;
+    in-out property <string> bio-titulo;
+    in-out property <string> bio;
+    in-out property <image> bio-foto;
+    in-out property <bool> hay-bio-foto;
+    in-out property <[Chip]> disco-chips;
+
+    in-out property <int> letra-estado; // 0 nada, 1 buscando, 2 sin letra, 3 hay
+    in-out property <[string]> letra;
+    in-out property <int> letra-ahora: -1;
+    in-out property <bool> letra-al-ritmo;
+    in-out property <string> letra-fuente;
+    in-out property <color> letra-color: #535353;
+
+    in-out property <[Ajuste]> ajustes;
+
+    in-out property <bool> hay;
+    in-out property <string> titulo;
+    in-out property <string> artistas;
+    in-out property <image> foto;
+    in-out property <image> foto-grande;
+    in-out property <bool> hay-foto;
+    in-out property <bool> hay-foto-grande;
+    in-out property <image> foto-completa;
+    in-out property <bool> hay-foto-completa;
+    in-out property <bool> guardada;
+    in-out property <bool> sonando;
+    in-out property <bool> esperando;
+    in-out property <float> avance;
+    in-out property <string> tiempo: "-:--";
+    in-out property <string> total: "-:--";
+    in-out property <bool> aleatorio;
+    in-out property <int> repetir; // 0 no, 1 todo, 2 una
+    in-out property <float> volumen: 0.8;
+    in-out property <bool> mudo;
+
+    in-out property <int> panel; // 0 cerrado, 1 lo que suena, 2 la cola
+    in-out property <length> panel-ancho: 320px;
+    in-out property <string> np-contexto;
+    in-out property <image> np-artista-foto;
+    in-out property <bool> hay-np-artista-foto;
+    in-out property <string> np-artista;
+    in-out property <string> np-oyentes;
+    in-out property <string> np-bio;
+    in-out property <string> np-fuente;
+    in-out property <bool> hay-np-sigue;
+    in-out property <FilaCola> np-sigue;
+    in-out property <[FilaCola]> cola;
+    in-out property <bool> cola-oidas;
+
+    in-out property <bool> menu;
+    in-out property <length> menu-x;
+    in-out property <length> menu-y;
+    in-out property <[Opcion]> opciones;
+    in-out property <bool> menu-buscar;
+    in-out property <string> menu-texto;
+
+    in-out property <string> aviso;
+    in-out property <string> aviso-boton;
+    in-out property <bool> dialogo;
+    in-out property <string> dialogo-titulo;
+    in-out property <string> dialogo-texto;
+    in-out property <bool> dialogo-campo;
+    in-out property <string> dialogo-valor;
+    in-out property <string> dialogo-si;
+
+    in-out property <bool> completa;
+    in-out property <bool> completa-letra;
+    in-out property <bool> intro;
+    // Para el ecualizador de la fila que suena: cambia unas veces por segundo
+    in-out property <int> latido;
+}
+
+// Lo que se puede hacer
+export global A {
+    callback inicio();
+    callback explorar();
+    callback atras();
+    callback adelante();
+    callback buscar(string);
+    callback buscar-ya(string);
+    callback filtro(int);
+    callback reciente(int);
+    callback borrar-recientes();
+    callback entrar();
+    callback menu-cuenta(length, length);
+    callback ver-ajustes();
+    callback reintentar();
+
+    callback bib-mover(length, length);
+    callback bib-abrir(int);
+    callback bib-tocar(int);
+    callback bib-menu(int, length, length);
+    callback bib-chip(int);
+    callback bib-ordenar(length, length);
+    callback bib-plegar();
+    callback bib-buscar(string);
+    callback bib-ancho(length);
+    callback crear-lista();
+
+    callback abrir(int);
+    callback tocar(int);
+    callback menu-cosa(int, length, length);
+    callback senalar(int);
+    callback ver-todo(int);
+    // Qué tarjetas se ven de un estante, y de cuántos píxeles es su foto
+    callback ver-estante(int, int, int, int);
+    callback cuadro(int);
+    callback centro-mover(length, length);
+
+    callback ver-cabecera(int, int, int);
+    callback ver-panel(int);
+    callback ver-completa-foto(int);
+    callback cab-tocar();
+    callback cab-guardar();
+    callback cab-menu(length, length);
+    callback cab-dueno();
+    callback cab-ordenar(length, length);
+    callback cab-buscar(string);
+    callback fila-tocar(int);
+    callback fila-elegir(int);
+    callback fila-menu(int, length, length);
+    callback fila-guardar(int);
+    callback fila-artista(int);
+    callback fila-album(int);
+    callback filas-mas();
+    callback disco-chip(int);
+
+    callback letra-ir(int);
+    callback ver-letra();
+
+    callback play();
+    callback siguiente();
+    callback anterior();
+    callback aleatorio();
+    callback repetir();
+    callback saltar(float);
+    callback volumen(float);
+    callback mudo();
+    callback guardar();
+    callback ver-album();
+    callback ver-artista();
+    callback menu-suena(length, length);
+    callback ver-contexto();
+
+    callback panel(int);
+    callback panel-ancho(length);
+    callback cola-tocar(int, int);
+    callback cola-quitar(int);
+    callback cola-mover(int, int);
+    callback cola-vaciar();
+    callback cola-menu(int, int, length, length);
+    callback cola-oidas(bool);
+
+    callback opcion(int);
+    callback menu-buscar(string);
+    callback cerrar-menu();
+    callback aviso-boton();
+    callback dialogo(bool, string);
+
+    callback ajuste-si(string, bool);
+    callback ajuste-valor(string, float);
+    callback ajuste-cual(string, int);
+    callback ajuste-elegir(string, length, length);
+    callback ajuste-boton(string);
+
+    callback tecla(string, bool, bool, bool) -> bool;
+    // Que las teclas vuelvan a ser de toda la ventana
+    callback soltar();
+    callback ver-completa(bool);
+    callback saltar-intro();
+    callback cerrar();
+}

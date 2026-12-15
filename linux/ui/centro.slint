@@ -1,0 +1,617 @@
+// Lo que sale en el centro.
+import { T, I, E, A, Vista, Tarjeta, Estante, Fila, Chip, Cuadro, Ajuste } from "tema.slint";
+import {
+    Enlace, BotonIcono, Redondo, Pastilla, Boton, Portada, Barra, TarjetaGrande, Atajo, FilaCancion, Campo, Interruptor, Deslizador
+} from "piezas.slint";
+
+// Una fila de tarjetas que se pasa con las flechas.
+component FilaEstante inherits Rectangle {
+    in property <Estante> d;
+    in property <int> numero;
+    in property <int> caben;
+    in property <bool> vivo: true;
+    property <int> desde;
+    property <length> ancho: root.width / root.caben;
+    property <bool> sobran: root.d.items.length > root.caben;
+    height: (root.d.titulo == "" ? 0px : 44px) + root.ancho - 24px + 94px;
+    property <int> pixeles: floor((root.ancho - 24px) / 1phx);
+    init => { A.ver-estante(root.numero, 0, root.caben, root.pixeles); }
+    changed caben => { A.ver-estante(root.numero, root.desde, root.desde + root.caben, root.pixeles); }
+    changed desde => { A.ver-estante(root.numero, root.desde, root.desde + root.caben, root.pixeles); }
+    changed pixeles => { A.ver-estante(root.numero, root.desde, root.desde + root.caben, root.pixeles); }
+    if root.d.titulo != "": Rectangle {
+        x: 12px;
+        y: 0;
+        width: parent.width - 24px;
+        height: 36px;
+        t := Enlace {
+            x: 0;
+            width: min(self.preferred-width, parent.width - 190px);
+            texto: root.d.titulo;
+            talla: 24px;
+            peso: 700;
+            tinta: white;
+            vivo: root.d.todo;
+            pulsado => { A.ver-todo(root.numero); }
+        }
+        HorizontalLayout {
+            x: parent.width - self.preferred-width;
+            width: self.preferred-width;
+            spacing: 4px;
+            if root.sobran: BotonIcono { icono: I.atras; tam: 18px; nombre: "Anteriores"; vivo: root.desde > 0; pulsado => { root.desde = max(0, root.desde - root.caben); } }
+            if root.sobran: BotonIcono { icono: I.adelante; tam: 18px; nombre: "Siguientes"; vivo: root.desde + root.caben < root.d.items.length; pulsado => { root.desde = min(root.d.items.length - root.caben, root.desde + root.caben); } }
+            if root.d.todo: VerticalLayout {
+                alignment: center;
+                Enlace { texto: "Mostrar todo"; peso: 700; pulsado => { A.ver-todo(root.numero); } }
+            }
+        }
+    }
+    for n in min(root.caben, max(0, root.d.items.length - root.desde)): TarjetaGrande {
+        x: n * root.ancho;
+        y: root.d.titulo == "" ? 0px : 44px;
+        width: root.ancho;
+        d: root.d.items[root.desde + n];
+    }
+}
+
+component Hueca inherits Rectangle {
+    for f in 3: Rectangle {
+        y: 8px + f * 300px;
+        height: 290px;
+        Rectangle { x: 12px; y: 6px; width: 220px; height: 22px; border-radius: 4px; background: #ffffff14; }
+        for n in 8: Rectangle {
+            property <length> w: root.width / 8;
+            x: n * self.w;
+            y: 44px;
+            width: self.w;
+            height: 220px;
+            Rectangle { x: 12px; y: 12px; width: parent.width - 24px; height: self.width; border-radius: 6px; background: #ffffff14; }
+        }
+    }
+}
+
+component Fallo inherits Rectangle {
+    VerticalLayout {
+        alignment: center;
+        spacing: 14px;
+        padding: 40px;
+        Text { text: E.fallo; font-size: 22px; font-weight: 700; color: white; horizontal-alignment: center; wrap: word-wrap; }
+        if E.fallo-boton != "": HorizontalLayout {
+            alignment: center;
+            Boton { texto: E.fallo-boton; pulsado => { A.reintentar(); } }
+        }
+    }
+}
+
+// Inicio, categorías y resultados de una búsqueda.
+component Estantes inherits Flickable {
+    in property <int> caben: root.width < 520px ? 3 : root.width < 700px ? 4 : root.width < 880px ? 5 : root.width < 1080px ? 6 : root.width < 1320px ? 7 : 8;
+    interactive: false;
+    content-height: todo.preferred-height;
+    property <bool> con-filtros: E.filtros.length > 0;
+    Rectangle {
+        y: 0;
+        height: 332px;
+        visible: !root.con-filtros;
+        background: @linear-gradient(180deg, E.tinte.mix(T.panel, 72%) 0%, T.panel 100%);
+        animate background { duration: 600ms; }
+    }
+    todo := VerticalLayout {
+        padding-left: 12px;
+        padding-right: 24px;
+        padding-top: root.con-filtros ? 64px : 20px;
+        padding-bottom: 32px;
+        spacing: 22px;
+        if E.saludo != "": Rectangle {
+            height: E.titulo-grande ? 150px : 44px;
+            Text { x: 12px; y: E.titulo-grande ? parent.height - self.height - 16px : 0px; text: E.saludo; font-size: E.titulo-grande ? 72px : 32px; font-weight: E.titulo-grande ? 900 : 800; letter-spacing: E.titulo-grande ? -2px : -0.6px; color: white; }
+        }
+        if E.atajos.length > 0: Rectangle {
+            property <int> cols: root.width >= 1000px ? 4 : 2;
+            property <length> w: (self.width - 24px - (self.cols - 1) * 8px) / self.cols;
+            height: ceil(E.atajos.length / self.cols) * 56px;
+            for d[i] in E.atajos: Atajo {
+                x: 12px + Math.mod(i, parent.cols) * (parent.w + 8px);
+                y: floor(i / parent.cols) * 56px;
+                width: parent.w;
+                d: d;
+            }
+        }
+        // Lo de arriba de una búsqueda: el mejor resultado y cuatro canciones
+        if E.hay-mejor: Rectangle {
+            property <bool> junto: root.width >= 720px;
+            property <length> w: self.junto ? (self.width - 48px) * 0.4 : self.width - 24px;
+            height: self.junto ? 276px : 276px + 276px;
+            Text { x: 12px; y: 0; text: "Mejor resultado"; font-size: 24px; font-weight: 700; color: white; }
+            Rectangle {
+                property <bool> encima: am.has-hover || pm.has-hover;
+                x: 12px;
+                y: 44px;
+                width: parent.w;
+                height: 224px;
+                border-radius: 8px;
+                background: self.encima ? T.resalte : T.panel.brighter(45%);
+                am := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { A.abrir(E.mejor.id); }
+                    pointer-event(e) => {
+                        if (e.button == PointerEventButton.right && e.kind == PointerEventKind.down) {
+                            A.menu-cosa(E.mejor.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+                        }
+                    }
+                }
+                Portada { x: 20px; y: 20px; width: 92px; height: 92px; foto: E.mejor.foto; hay: E.mejor.hay-foto; redonda: E.mejor.redonda; gustos: E.mejor.gustos; }
+                Text { x: 20px; y: 126px; width: parent.width - 40px; text: E.mejor.titulo; font-size: 32px; font-weight: 800; letter-spacing: -0.6px; color: white; overflow: elide; }
+                Text { x: 20px; y: 176px; width: parent.width - 100px; text: E.mejor-clase; font-size: 14px; color: T.suave; overflow: elide; }
+                Rectangle {
+                    x: parent.width - 68px;
+                    y: parent.height - 68px;
+                    width: 48px;
+                    height: 48px;
+                    pm := TouchArea { mouse-cursor: pointer; clicked => { A.tocar(E.mejor.id); } }
+                    if parent.encima || E.mejor.suena: Redondo { tam: 48px; pausa: E.mejor.suena && E.sonando; pulsado => { A.tocar(E.mejor.id); } }
+                }
+            }
+            Text { x: parent.junto ? parent.w + 36px : 12px; y: parent.junto ? 0px : 276px; text: "Canciones"; font-size: 24px; font-weight: 700; color: white; }
+            for d[i] in E.filas: FilaCancion {
+                x: parent.junto ? parent.w + 28px : 4px;
+                y: (parent.junto ? 44px : 320px) + i * 56px;
+                width: parent.width - self.x - 12px;
+                d: d;
+                foto: true;
+            }
+        }
+        for d[i] in E.estantes: Rectangle {
+            property <length> sitio: self.y;
+            property <bool> cerca: self.y + self.height > -root.content-y - 500px && self.y < -root.content-y + root.height + 500px;
+            property <length> ancho: (root.width - 36px) / root.caben;
+            height: (d.titulo == "" ? 0px : 44px) + self.ancho - 24px + 94px;
+            if self.cerca: FilaEstante { d: d; numero: i; caben: root.caben; width: parent.width; }
+        }
+    }
+}
+
+// Una rejilla de tarjetas.
+component Rejilla inherits Flickable {
+    interactive: false;
+    property <int> cols: max(2, floor((root.width - 36px) / 176px));
+    property <length> w: (root.width - 36px) / self.cols;
+    property <length> alto-fila: self.w - 24px + 100px;
+    property <int> filas: ceil(E.rejilla.length / self.cols);
+    property <length> arriba: E.filtros.length > 0 ? 64px : 84px;
+    content-height: self.arriba + self.filas * self.alto-fila + 32px;
+    Text { x: 24px; y: 28px; text: E.titulo-rejilla; font-size: 32px; font-weight: 800; letter-spacing: -0.6px; color: white; visible: E.filtros.length == 0; width: parent.width - 48px; overflow: elide; }
+    for f in root.filas: Rectangle {
+        x: 12px;
+        y: root.arriba + f * root.alto-fila;
+        width: root.width - 36px;
+        height: root.alto-fila;
+        property <bool> cerca: self.y + self.height > -root.content-y - 300px && self.y < -root.content-y + root.height + 300px;
+        if self.cerca: Rectangle {
+            property <int> pixeles: floor((root.w - 24px) / 1phx);
+            init => { A.ver-estante(-1, f * root.cols, (f + 1) * root.cols, self.pixeles); }
+            changed pixeles => { A.ver-estante(-1, f * root.cols, (f + 1) * root.cols, self.pixeles); }
+            for n in min(root.cols, max(0, E.rejilla.length - f * root.cols)): TarjetaGrande { x: n * root.w; y: 0; width: root.w; d: E.rejilla[f * root.cols + n]; }
+        }
+    }
+}
+
+component Categorias inherits Flickable {
+    interactive: false;
+    property <int> cols: max(2, floor((root.width - 24px) / 224px));
+    property <length> w: (root.width - 48px - (self.cols - 1) * 24px) / self.cols;
+    property <length> h: self.w / 1.75;
+    property <length> arriba: 24px + (E.recientes.length > 0 ? 96px : 0px) + 48px;
+    content-height: self.arriba + ceil(E.cuadros.length / self.cols) * (self.h + 24px) + 16px;
+    if E.recientes.length > 0: Rectangle {
+        y: 20px;
+        height: 84px;
+        Text { x: 24px; y: 0; text: "Búsquedas recientes"; font-size: 24px; font-weight: 700; color: white; }
+        Enlace { x: parent.width - 100px; y: 8px; width: 70px; texto: "Borrar"; peso: 700; pulsado => { A.borrar-recientes(); } }
+        Rectangle {
+            x: 24px;
+            y: 44px;
+            width: parent.width - 48px;
+            height: 32px;
+            clip: true;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                for c[i] in E.recientes: Pastilla { texto: c.texto; pulsado => { A.reciente(i); } }
+            }
+        }
+    }
+    Text { x: 24px; y: root.arriba - 46px; text: "Explorar todo"; font-size: 24px; font-weight: 700; color: white; }
+    for c[i] in E.cuadros: Rectangle {
+        x: 24px + Math.mod(i, root.cols) * (root.w + 24px);
+        y: root.arriba + floor(i / root.cols) * (root.h + 24px);
+        width: root.w;
+        height: root.h;
+        property <bool> cerca: self.y + self.height > -root.content-y - 200px && self.y < -root.content-y + root.height + 200px;
+        if self.cerca: Rectangle {
+            border-radius: 6px;
+            clip: true;
+            background: ac.has-hover ? c.color.brighter(12%) : c.color;
+            if c.hay-foto: Image { x: parent.width - root.w * 0.40; y: parent.height - root.w * 0.40; width: root.w * 0.40; height: self.width; source: c.foto; image-fit: fill; }
+            Text { x: 16px; y: 14px; width: parent.width * 0.74; text: c.titulo; font-size: 20px; font-weight: 800; letter-spacing: -0.3px; color: white; wrap: word-wrap; }
+            ac := TouchArea { mouse-cursor: pointer; clicked => { A.cuadro(i); } }
+            accessible-role: button;
+            accessible-label: c.titulo;
+            accessible-action-default => { A.cuadro(i); }
+        }
+    }
+}
+
+component CabezaTabla inherits Rectangle {
+    in property <bool> album;
+    in property <bool> extra;
+    property <length> libre: root.width - 32px - 28px - 16px - 132px - 16px - (root.album ? 16px : 0px) - (root.extra ? 16px : 0px);
+    property <float> partes: 6 + (root.album ? 4 : 0) + (root.extra ? 3 : 0);
+    height: 36px;
+    Text { x: 16px; width: 28px; text: "#"; font-size: 14px; color: T.suave; horizontal-alignment: center; }
+    Text { x: 60px; text: "Título"; font-size: 14px; color: T.suave; }
+    if root.album: Text { x: 60px + root.libre * (6 / root.partes) + 16px; text: "Álbum"; font-size: 14px; color: T.suave; }
+    if root.extra: Text { x: 60px + root.libre * (6 / root.partes) + 16px + (root.album ? root.libre * (4 / root.partes) + 16px : 0px); width: root.libre * (3 / root.partes); text: E.filas-extra; font-size: 14px; color: T.suave; overflow: elide; horizontal-alignment: root.album ? left : right; }
+    Image { x: root.width - 16px - 132px + 72px; source: I.reloj; width: 16px; height: 16px; colorize: T.suave; }
+    if !root.extra || root.album: Rectangle { y: 36px; height: 1px; background: #ffffff1a; }
+}
+
+// Una lista, un álbum, las canciones que te gustan o un artista.
+component Pagina inherits Rectangle {
+    in-out property <length> content-y <=> f.content-y;
+    out property <length> content-height: f.content-height;
+    property <length> alto-cab: !E.hay-cabecera ? 64px : E.es-artista ? max(280px, min(440px, root.width * 0.38)) : max(240px, min(340px, root.width * 0.27));
+    property <length> lado-foto: floor(max(128px, min(232px, root.width * 0.2)) / 1phx) * 1phx;
+    property <int> px-foto: self.lado-foto / 1phx;
+    property <int> px-banda: ceil(root.width / 1phx);
+    property <int> px-alto: ceil(root.alto-cab / 1phx);
+    changed px-foto => { A.ver-cabecera(self.px-foto, self.px-banda, self.px-alto); }
+    changed px-banda => { A.ver-cabecera(self.px-foto, self.px-banda, self.px-alto); }
+    init => { A.ver-cabecera(self.px-foto, self.px-banda, self.px-alto); }
+    property <length> alto-acc: E.hay-cabecera ? 96px : 0px;
+    property <length> alto-tit: E.filas-titulo != "" ? 44px : 0px;
+    property <length> alto-tabla-cab: E.filas-sin-cabeza || E.filas-total == 0 ? 0px : 52px;
+    property <length> y-filas: self.alto-cab + self.alto-acc + self.alto-tit + self.alto-tabla-cab;
+    property <length> y-abajo: self.y-filas + E.filas-total * 56px + (E.filas-mas != "" ? 44px : 0px) + 12px;
+    property <bool> ver-album: E.filas-album && root.width > 620px;
+    property <bool> ver-extra: E.filas-extra != "" && root.width > (E.filas-album ? 860px : 620px);
+    property <int> caben: root.width < 520px ? 3 : root.width < 700px ? 4 : root.width < 880px ? 5 : root.width < 1080px ? 6 : root.width < 1320px ? 7 : 8;
+    property <length> alto-estante: 44px + (root.width - 36px) / self.caben + 70px;
+    property <length> y-pie: self.y-abajo + (E.disco-chips.length > 0 ? 44px : 0px) + E.estantes.length * (self.alto-estante + 22px) + (E.bio != "" ? 470px : 0px);
+    property <float> baja: max(0, min(1, (-f.content-y - root.alto-cab * 0.5) / (root.alto-cab * 0.4)));
+
+    f := Flickable {
+        interactive: false;
+        content-height: root.y-pie + (E.pie != "" ? pie.preferred-height + 32px : 24px);
+        changed content-y => { A.centro-mover(-self.content-y - root.y-filas, self.height); }
+        changed height => { A.centro-mover(-self.content-y - root.y-filas, self.height); }
+        init => { A.centro-mover(-self.content-y - root.y-filas, self.height); }
+
+        // Cabecera
+        if E.hay-cabecera: Rectangle {
+            y: 0;
+            height: root.alto-cab;
+            clip: true;
+            background: @linear-gradient(180deg, E.cab-color 0%, E.cab-color.darker(50%) 100%);
+            if E.es-artista && E.hay-cab-banda: Image { width: parent.width; height: parent.height; source: E.cab-banda; image-fit: cover; }
+            if E.es-artista && E.hay-cab-banda: Rectangle { background: @linear-gradient(180deg, #00000000 20%, #0000009e 100%); }
+            if !E.hay-cab-banda: Portada {
+                x: 24px;
+                y: root.alto-cab - root.lado-foto - 24px;
+                width: root.lado-foto;
+                height: root.lado-foto;
+                foto: E.cab-foto;
+                hay: E.hay-cab-foto;
+                redonda: E.cab-redonda;
+                gustos: E.cab-gustos;
+            }
+            Rectangle {
+                x: E.hay-cab-banda ? 24px : 48px + root.lado-foto;
+                width: parent.width - self.x - 24px;
+                VerticalLayout {
+                    alignment: end;
+                    padding-bottom: 24px;
+                    spacing: 6px;
+                    if E.cab-verificado: HorizontalLayout {
+                        alignment: start;
+                        spacing: 8px;
+                        Image { source: I.verificado; width: 22px; height: 22px; colorize: #4cb3ff; }
+                        Text { text: "Artista verificado"; font-size: 14px; color: white; vertical-alignment: center; }
+                    }
+                    if E.cab-encima != "": Text { text: E.cab-encima; font-size: 14px; color: white; }
+                    Text { text: E.cab-titulo; font-size: min(E.cab-talla, root.width * 0.095); font-weight: 900; letter-spacing: -0.035 * self.font-size; color: white; wrap: word-wrap; overflow: elide; max-height: self.font-size * 2.5; }
+                    if E.cab-desc != "": Text { text: E.cab-desc; font-size: 14px; color: #ffffffcc; wrap: word-wrap; overflow: elide; max-height: 38px; }
+                    if E.cab-dueno != "" || E.cab-meta != "": HorizontalLayout {
+                        spacing: 6px;
+                        alignment: start;
+                        height: 26px;
+                        if E.hay-cab-dueno-foto: VerticalLayout { alignment: center; Image { source: E.cab-dueno-foto; width: 24px; height: 24px; } }
+                        if E.cab-dueno != "": VerticalLayout { alignment: center; Enlace { min-width: min(self.preferred-width, root.width * 0.3); texto: E.cab-dueno; peso: 700; tinta: white; pulsado => { A.cab-dueno(); } } }
+                        if E.cab-meta != "": Text { text: E.cab-meta; font-size: 14px; color: #ffffffe6; vertical-alignment: center; overflow: elide; }
+                    }
+                }
+            }
+        }
+        // El color de la cabecera, que se va apagando
+        if E.hay-cabecera: Rectangle {
+            y: root.alto-cab;
+            height: 232px;
+            background: @linear-gradient(180deg, E.cab-color.mix(#000000, 40%) 0%, T.panel 100%);
+        }
+        if E.hay-cabecera: Rectangle {
+            y: root.alto-cab;
+            height: root.alto-acc;
+            HorizontalLayout {
+                x: 24px;
+                width: parent.width - 48px;
+                spacing: 16px;
+                alignment: start;
+                VerticalLayout { alignment: center; Redondo { tam: 56px; pausa: E.cab-suena && E.sonando; nombre: "Reproducir " + E.cab-titulo; pulsado => { A.cab-tocar(); } } }
+                if !E.es-artista: VerticalLayout { alignment: center; BotonIcono { width: 44px; height: 44px; icono: I.aleatorio; tam: 28px; activo: E.aleatorio; punto: true; nombre: "Aleatorio"; pulsado => { A.aleatorio(); } } }
+                if E.cab-guardable && !E.es-artista: VerticalLayout { alignment: center; BotonIcono { width: 44px; height: 44px; icono: E.cab-guardada ? I.guardado : I.guardar; tam: 32px; activo: E.cab-guardada; nombre: E.cab-guardada ? "Quitar de Tu biblioteca" : "Guardar en Tu biblioteca"; pulsado => { A.cab-guardar(); } } }
+                if E.es-artista: VerticalLayout { alignment: center; Boton { borde: true; texto: E.cab-guardada ? "Siguiendo" : "Seguir"; pulsado => { A.cab-guardar(); } } }
+                if !E.cab-gustos: VerticalLayout { alignment: center; BotonIcono { width: 44px; height: 44px; icono: I.puntos; tam: 28px; nombre: "Más opciones"; pulsado-en(x, y) => { A.cab-menu(x, y); } } }
+            }
+            if !E.es-artista: HorizontalLayout {
+                x: parent.width - self.width - 24px;
+                width: self.preferred-width;
+                spacing: 8px;
+                if root.width > 560px: VerticalLayout { alignment: center; Campo { width: root.width > 700px ? 190px : 120px; height: 32px; pista: "Buscar aquí"; texto <=> E.cab-buscar; cambia(t) => { A.cab-buscar(t); } escapa => { self.texto = ""; A.cab-buscar(""); A.soltar(); } } }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        height: 32px;
+                        width: root.width > 620px ? to.preferred-width + 30px : 32px;
+                        to := Text { x: 0; text: E.cab-orden; font-size: 14px; color: ao.has-hover ? white : T.suave; visible: root.width > 620px; }
+                        Image { x: parent.width - 20px; source: I.lista; width: 16px; height: 16px; colorize: ao.has-hover ? white : T.suave; }
+                        ao := TouchArea { mouse-cursor: pointer; clicked => { A.cab-ordenar(self.absolute-position.x, self.absolute-position.y + 34px); } }
+                        accessible-role: button;
+                        accessible-label: "Ordenar: " + E.cab-orden;
+                        accessible-action-default => { A.cab-ordenar(self.absolute-position.x, self.absolute-position.y + 34px); }
+                    }
+                }
+            }
+        }
+        if E.filas-titulo != "": Text { x: 24px; y: root.alto-cab + root.alto-acc; height: 36px; text: E.filas-titulo; font-size: 24px; font-weight: 700; color: white; vertical-alignment: center; }
+        if root.alto-tabla-cab > 0: CabezaTabla { x: 24px; y: root.y-filas - 52px; width: root.width - 60px; album: root.ver-album; extra: root.ver-extra; }
+        for d in E.filas: FilaCancion {
+            x: 24px;
+            y: root.y-filas + d.indice * 56px;
+            width: root.width - 60px;
+            d: d;
+            foto: E.filas-foto;
+            album: root.ver-album;
+            extra: root.ver-extra;
+            extra-derecha: !E.filas-album;
+            artista: !E.filas-sin-artista;
+        }
+        if E.filas-mas != "": Enlace { x: 40px; y: root.y-filas + E.filas-total * 56px + 12px; width: 120px; texto: E.filas-mas; peso: 700; pulsado => { A.filas-mas(); } }
+        if E.disco-chips.length > 0: HorizontalLayout {
+            x: 24px;
+            y: root.y-abajo + 48px;
+            width: parent.width - 48px;
+            alignment: start;
+            spacing: 8px;
+            for c[i] in E.disco-chips: Pastilla { texto: c.texto; elegido: c.elegido; pulsado => { A.disco-chip(i); } }
+        }
+        for d[i] in E.estantes: Rectangle {
+            x: 12px;
+            y: root.y-abajo + (i > 0 && E.disco-chips.length > 0 ? 44px : 0px) + i * (root.alto-estante + 22px);
+            width: root.width - 36px;
+            height: root.alto-estante + (i == 0 && E.disco-chips.length > 0 ? 44px : 0px);
+            property <bool> cerca: self.y + self.height > -f.content-y - 400px && self.y < -f.content-y + f.height + 400px;
+            if self.cerca && !(i == 0 && E.disco-chips.length > 0): FilaEstante { d: d; numero: i; caben: root.caben; width: parent.width; }
+            // La discografía lleva sus pastillas entre el título y las tarjetas
+            if self.cerca && i == 0 && E.disco-chips.length > 0: FilaEstante { y: 44px; d: { titulo: "", todo: false, items: d.items }; numero: i; caben: root.caben; width: parent.width; }
+            if i == 0 && E.disco-chips.length > 0: Text { x: 12px; y: 0; height: 36px; text: d.titulo; font-size: 24px; font-weight: 700; color: white; vertical-alignment: center; }
+            if i == 0 && E.disco-chips.length > 0 && d.todo: Enlace { x: parent.width - 108px; y: 8px; width: 96px; texto: "Mostrar todo"; peso: 700; pulsado => { A.ver-todo(0); } }
+        }
+        if E.bio != "": Rectangle {
+            x: 24px;
+            y: root.y-pie - 470px;
+            width: min(780px, root.width - 60px);
+            height: 450px;
+            Text { x: 0; y: 0; text: "Sobre el artista"; font-size: 24px; font-weight: 700; color: white; }
+            Rectangle {
+                y: 48px;
+                height: 400px;
+                border-radius: 8px;
+                clip: true;
+                background: T.encima;
+                if E.hay-bio-foto: Image { width: parent.width; height: parent.height; source: E.bio-foto; image-fit: cover; vertical-alignment: top; }
+                Rectangle { background: @linear-gradient(0deg, #000000e0 0%, #0000002e 75%); }
+                VerticalLayout {
+                    padding: 28px;
+                    alignment: end;
+                    spacing: 8px;
+                    Text { text: E.bio-titulo; font-size: 16px; font-weight: 700; color: white; }
+                    Text { text: E.bio; font-size: 14px; color: white; wrap: word-wrap; overflow: elide; height: min(130px, self.preferred-height); vertical-alignment: top; }
+                }
+            }
+        }
+        pie := Text { x: 24px; y: root.y-pie; width: root.width - 60px; text: E.pie; font-size: 12px; color: T.suave; wrap: word-wrap; visible: E.pie != ""; }
+        if E.filas-total == 0 && E.hay-cabecera && !E.es-artista && !E.cargando: Text { x: 24px; y: root.y-filas + 48px; width: parent.width - 48px; text: E.cab-buscar != "" ? "No hay canciones con «" + E.cab-buscar + "»" : "Aquí no hay canciones todavía"; font-size: 18px; font-weight: 700; color: white; horizontal-alignment: center; }
+    }
+    // La tira que se queda arriba al bajar
+    if E.hay-cabecera && root.baja > 0: Rectangle {
+        y: 0;
+        height: 64px;
+        opacity: root.baja;
+        background: E.cab-color.mix(#000000, 45%);
+        Rectangle {
+            visible: -f.content-y > root.alto-cab + 24px;
+            Redondo { x: 24px; tam: 48px; pausa: E.cab-suena && E.sonando; pulsado => { A.cab-tocar(); } }
+            Text { x: 88px; width: parent.width - 112px; text: E.cab-titulo; font-size: 24px; font-weight: 800; letter-spacing: -0.5px; color: white; overflow: elide; }
+        }
+    }
+    if root.alto-tabla-cab > 0 && -f.content-y > root.y-filas - 52px - 64px: Rectangle {
+        y: 64px;
+        height: 37px;
+        background: T.panel.brighter(45%);
+        CabezaTabla { x: 24px; y: 0; width: root.width - 60px; album: root.ver-album; extra: root.ver-extra; }
+        Rectangle { y: 36px; height: 1px; background: #ffffff1a; }
+    }
+}
+
+export component Letra inherits Rectangle {
+    in property <length> talla: 32px;
+    in property <length> lado: 48px;
+    in property <color> futura: #000000b8;
+    background: transparent;
+    f := Flickable {
+        property <length> quiero;
+        property <duration> rato: 350ms;
+        interactive: false;
+        content-height: E.letra-estado == 3 ? l.preferred-height : self.height;
+        l := VerticalLayout {
+            padding-top: 72px;
+            padding-bottom: f.height * 0.5;
+            padding-left: root.lado;
+            padding-right: root.lado;
+            spacing: 14px;
+            if E.letra-estado == 3 && !E.letra-al-ritmo: Text { text: "Esta letra no va al ritmo de la canción."; font-size: 14px; color: #ffffffd8; }
+            for t[i] in E.letra: Rectangle {
+                property <bool> ahora: E.letra-al-ritmo && E.letra-ahora == i;
+                height: tx.preferred-height;
+                tx := Text {
+                    width: parent.width;
+                    text: t == "" ? "♪" : t;
+                    font-size: E.letra-al-ritmo ? root.talla : root.talla * 0.75;
+                    font-weight: 800;
+                    letter-spacing: -0.5px;
+                    wrap: word-wrap;
+                    color: !E.letra-al-ritmo || parent.ahora || al.has-hover ? white : i < E.letra-ahora ? #ffffffb8 : root.futura;
+                }
+                al := TouchArea { enabled: E.letra-al-ritmo; mouse-cursor: E.letra-al-ritmo ? pointer : default; clicked => { A.letra-ir(i); } }
+                changed ahora => {
+                    if (self.ahora) {
+                        f.content-y = min(0px, max(f.height - f.content-height, f.height * 0.4 - self.y));
+                    }
+                }
+            }
+            if E.letra-estado == 3: Text { text: "Letra de " + E.letra-fuente; font-size: 14px; font-weight: 600; color: #ffffffd8; }
+        }
+    }
+    if E.letra-estado != 3: Text {
+        width: parent.width - 96px;
+        text: E.letra-estado == 1 ? "Buscando la letra…" : E.letra-estado == 2 ? "No hay letra para esta canción." : "Pon una canción para ver su letra.";
+        font-size: 24px;
+        font-weight: 800;
+        color: white;
+        horizontal-alignment: center;
+        wrap: word-wrap;
+    }
+}
+
+component Ajustes inherits Flickable {
+    interactive: false;
+    content-height: l.preferred-height;
+    property <length> ancho: min(920px, root.width - 60px);
+    l := VerticalLayout {
+        x: 24px;
+        width: root.ancho;
+        padding-top: 32px;
+        padding-bottom: 40px;
+        spacing: 2px;
+        Text { text: "Ajustes"; font-size: 32px; font-weight: 800; letter-spacing: -0.6px; color: white; }
+        for a in E.ajustes: Rectangle {
+            height: a.clase == 0 ? 76px : max(56px, tx.preferred-height + 16px);
+            if a.clase == 0: Text { x: 0; y: 34px; text: a.titulo; font-size: 20px; font-weight: 700; color: white; }
+            tx := VerticalLayout {
+                visible: a.clase != 0;
+                x: 0;
+                width: a.clase == 1 ? parent.width : parent.width - (a.clase == 5 ? 440px : 300px);
+                alignment: center;
+                Text { text: a.titulo; font-size: 15px; color: white; wrap: word-wrap; visible: a.titulo != ""; height: a.titulo != "" ? self.preferred-height : 0px; }
+                Text { text: a.detalle; font-size: 14px; color: T.suave; wrap: word-wrap; visible: a.detalle != ""; height: a.detalle != "" ? self.preferred-height : 0px; }
+            }
+            if a.clase == 2: Interruptor { x: parent.width - 42px; si: a.si; nombre: a.titulo; cambia(v) => { A.ajuste-si(a.clave, v); } }
+            if a.clase == 3: Rectangle {
+                x: parent.width - 150px;
+                width: 150px;
+                height: 34px;
+                border-radius: 4px;
+                background: ae.has-hover ? #404040 : #333333;
+                Text { x: 12px; width: parent.width - 40px; text: a.valor-texto; font-size: 14px; color: white; overflow: elide; }
+                Image { x: parent.width - 26px; source: I.abajo; width: 14px; height: 14px; colorize: T.suave; }
+                ae := TouchArea { mouse-cursor: pointer; clicked => { A.ajuste-elegir(a.clave, self.absolute-position.x, self.absolute-position.y + 38px); } }
+                accessible-role: button;
+                accessible-label: a.titulo + ": " + a.valor-texto;
+                accessible-action-default => { A.ajuste-elegir(a.clave, self.absolute-position.x, self.absolute-position.y + 38px); }
+            }
+            if a.clase == 4: HorizontalLayout {
+                x: parent.width - 270px;
+                width: 270px;
+                spacing: 12px;
+                VerticalLayout { alignment: center; Deslizador { width: 200px; nombre: a.titulo; valor: a.valor; suelta(v) => { A.ajuste-valor(a.clave, v); } } }
+                Text { width: 56px; text: a.valor-texto; font-size: 14px; color: white; horizontal-alignment: right; vertical-alignment: center; }
+            }
+            if a.clase == 5: HorizontalLayout {
+                x: parent.width - self.width;
+                width: self.preferred-width;
+                spacing: 8px;
+                for c[i] in a.colores: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 38px;
+                        height: 38px;
+                        border-radius: 10px;
+                        border-width: i == a.cual ? 2px : 0px;
+                        border-color: white;
+                        Rectangle { width: 28px; height: 28px; border-radius: 7px; background: c; border-width: 1px; border-color: #ffffff30; }
+                        TouchArea { mouse-cursor: pointer; clicked => { A.ajuste-cual(a.clave, i); } }
+                    }
+                }
+            }
+            if a.clase == 6: HorizontalLayout {
+                x: parent.width - self.width;
+                width: self.preferred-width;
+                VerticalLayout { alignment: center; Boton { borde: a.si; texto: a.valor-texto; pulsado => { A.ajuste-boton(a.clave); } } }
+            }
+        }
+    }
+}
+
+export component Centro inherits Rectangle {
+    border-radius: 8px;
+    clip: true;
+    background: E.vista == Vista.letra ? E.letra-color : T.panel;
+
+    if E.vista == Vista.estantes && E.fallo == "" && !E.cargando: Estantes {
+        content-y <=> E.alto-centro;
+        Barra { x: root.width - 12px; y: -parent.content-y; height: root.height; visto: root.height; total: parent.content-height; sitio <=> E.alto-centro; }
+    }
+    if E.vista == Vista.rejilla && E.fallo == "" && !E.cargando: Rejilla {
+        content-y <=> E.alto-centro;
+        Barra { x: root.width - 12px; y: -parent.content-y; height: root.height; visto: root.height; total: parent.content-height; sitio <=> E.alto-centro; }
+    }
+    if E.vista == Vista.categorias && E.fallo == "" && !E.cargando: Categorias {
+        content-y <=> E.alto-centro;
+        Barra { x: root.width - 12px; y: -parent.content-y; height: root.height; visto: root.height; total: parent.content-height; sitio <=> E.alto-centro; }
+    }
+    if E.vista == Vista.pagina && E.fallo == "" && !E.cargando: Pagina {
+        content-y <=> E.alto-centro;
+        Barra { x: root.width - 12px; y: 0; height: root.height; visto: root.height; total: parent.content-height; sitio <=> E.alto-centro; }
+    }
+    if E.vista == Vista.letra: Letra {}
+    if E.vista == Vista.ajustes: Ajustes {
+        content-y <=> E.alto-centro;
+        Barra { x: root.width - 12px; y: -parent.content-y; height: root.height; visto: root.height; total: parent.content-height; sitio <=> E.alto-centro; }
+    }
+    if E.cargando && E.vista != Vista.letra && E.vista != Vista.ajustes: Hueca { x: 12px; width: parent.width - 36px; }
+    if E.fallo != "" && !E.cargando && E.vista != Vista.letra && E.vista != Vista.ajustes: Fallo {}
+    // Los filtros de la búsqueda, siempre a la vista
+    if E.filtros.length > 0 && E.vista != Vista.letra && E.vista != Vista.ajustes: Rectangle {
+        y: 0;
+        height: 56px;
+        background: T.panel;
+        HorizontalLayout {
+            x: 24px;
+            y: 12px;
+            height: 32px;
+            alignment: start;
+            spacing: 8px;
+            for c[i] in E.filtros: Pastilla { texto: c.texto; elegido: c.elegido; pulsado => { A.filtro(i); } }
+        }
+    }
+}

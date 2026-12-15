@@ -1,0 +1,179 @@
+#!/usr/bin/python3
+"""La puerta de Spotify. Spotin la abre un momento y la cierra; no se queda en la memoria.
+
+    spotin-cuenta llaves   saca de la web de Spotify, sin enseñarla, las llaves para pedir música
+    spotin-cuenta entrar   abre la página de Spotify para entrar con la cuenta
+    spotin-cuenta salir    olvida la cuenta
+
+La contraseña se escribe en la página de Spotify y aquí no se lee. Lo que se saca de la web son las
+cabeceras con las que ella misma pide las cosas. Contesta con una línea de JSON.
+"""
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+
+def contestar(**datos):
+    print(json.dumps(datos), flush=True)
+
+
+def carpeta(variable, por_defecto):
+    if os.environ.get('SPOTIN_DATOS'):
+        return Path(os.environ['SPOTIN_DATOS']) / por_defecto.replace('.', '').replace('/', '-')
+    base = os.environ.get(variable)
+    return (Path(base) if base and os.path.isabs(base) else Path.home() / por_defecto) / 'Spotin'
+
+
+DATOS = carpeta('XDG_DATA_HOME', '.local/share') / 'web'
+CACHE = carpeta('XDG_CACHE_HOME', '.cache') / 'web'
+WEB = 'https://open.spotify.com/'
+ENTRAR = 'https://accounts.spotify.com/es/login?continue=https%3A%2F%2Fopen.spotify.com%2F'
+
+if len(sys.argv) == 2 and sys.argv[1] == 'salir':
+    for d in (DATOS, CACHE):
+        shutil.rmtree(d, ignore_errors=True)
+    contestar(cuenta=False)
+    sys.exit(0)
+if len(sys.argv) != 2 or sys.argv[1] not in ('llaves', 'entrar'):
+    contestar(error='uso: spotin-cuenta llaves | entrar | salir')
+    sys.exit(2)
+QUE = sys.argv[1]
+
+# Con menos adornos, WebKit gasta bastante menos
+os.environ.setdefault('WEBKIT_DISABLE_COMPOSITING_MODE', '1')
+os.environ.setdefault('GTK_THEME', 'Adwaita:dark')
+if QUE == 'llaves':
+    os.environ.setdefault('JSC_useConcurrentGC', '0')
+    os.environ.setdefault('JSC_useJIT', '0')
+
+try:
+    import gi
+    gi.require_version('Gtk', '3.0')
+    gi.require_version('WebKit2', '4.1')
+    from gi.repository import GLib, Gtk, WebKit2
+except (ImportError, ValueError) as e:
+    contestar(error='Falta WebKitGTK para abrir la página de Spotify: instala «gir1.2-webkit2-4.1» y «python3-gi» (%s)' % e)
+    sys.exit(1)
+
+# Se pone antes de que la web cargue y mira las cabeceras de sus propias peticiones
+MIRAR = r'''
+(() => {
+  let dicho = false;
+  const decir = (h) => {
+    const autorizacion = h.get('authorization'), cliente = h.get('client-token');
+    if (dicho || !autorizacion || !cliente || !/^Bearer /.test(autorizacion)) return;
+    dicho = true;
+    const web = [...document.querySelectorAll('script[src]')].map((s) => s.src).find((s) => /\/web-player\/web-player\.[0-9a-f]+\.js$/.test(s)) || '';
+    window.webkit.messageHandlers.spotin.postMessage(JSON.stringify({ autorizacion, cliente, version: h.get('spotify-app-version') || '', web }));
+  };
+  const suya = (u) => { try { return /(^|\.)spotify\.com$/.test(new URL(u, location.href).hostname); } catch { return false; } };
+  const pedir = window.fetch;
+  window.fetch = function (u, o) {
+    try {
+      const de = u instanceof Request ? u.url : String(u);
+      if (suya(de)) decir(new Headers((o && o.headers) || (u instanceof Request ? u.headers : undefined)));
+    } catch (e) { /* que la web siga */ }
+    return pedir.apply(this, arguments);
+  };
+  const X = XMLHttpRequest.prototype, abrir = X.open, poner = X.setRequestHeader, enviar = X.send;
+  X.open = function (m, u) { this.__s = suya(u) ? new Headers() : null; return abrir.apply(this, arguments); };
+  X.setRequestHeader = function (k, v) { try { this.__s && this.__s.append(k, v); } catch (e) { /* igual */ } return poner.apply(this, arguments); };
+  X.send = function () { try { this.__s && decir(this.__s); } catch (e) { /* igual */ } return enviar.apply(this, arguments); };
+})();
+'''
+
+for d in (DATOS, CACHE):
+    d.mkdir(parents=True, exist_ok=True)
+    os.chmod(d, 0o700)
+almacen = WebKit2.WebsiteDataManager(base_data_directory=str(DATOS), base_cache_directory=str(CACHE))
+contexto = WebKit2.WebContext.new_with_website_data_manager(almacen)
+contexto.set_cache_model(WebKit2.CacheModel.DOCUMENT_BROWSER if QUE == 'entrar' else WebKit2.CacheModel.WEB_BROWSER)
+contexto.set_spell_checking_enabled(False)
+contexto.set_preferred_languages(['es-ES', 'es', 'en'])
+galletas = contexto.get_cookie_manager()
+galletas.set_persistent_storage(str(DATOS / 'galletas.sqlite'), WebKit2.CookiePersistentStorage.SQLITE)
+galletas.set_accept_policy(WebKit2.CookieAcceptPolicy.ALWAYS)
+
+
+def con_cuenta(luego):
+    """Mira si hay alguien dentro y se lo cuenta a [luego]."""
+    def visto(g, r):
+        try:
+            luego(any(c.get_name() == 'sp_dc' for c in g.get_cookies_finish(r)))
+        except GLib.Error:
+            luego(False)
+    galletas.get_cookies(WEB, None, visto)
+
+
+def acabar(**datos):
+    contestar(**datos)
+    Gtk.main_quit()
+
+
+if not Gtk.init_check(None)[0]:
+    contestar(error='No hay escritorio donde abrir la página de Spotify')
+    sys.exit(1)
+
+if QUE == 'llaves':
+    mensajes = WebKit2.UserContentManager()
+    mensajes.add_script(WebKit2.UserScript(MIRAR, WebKit2.UserContentInjectedFrames.TOP_FRAME, WebKit2.UserScriptInjectionTime.START, ['https://open.spotify.com/*'], None))
+
+    def llega(_m, r):
+        d = json.loads(r.get_js_value().to_string())
+        con_cuenta(lambda si: acabar(cuenta=si, desde=int(time.time()), **d))
+
+    mensajes.connect('script-message-received::spotin', llega)
+    mensajes.register_script_message_handler('spotin')
+    vista = WebKit2.WebView(web_context=contexto, user_content_manager=mensajes)
+    a = vista.get_settings()
+    a.set_auto_load_images(False)
+    a.set_enable_webgl(False)
+    a.set_enable_media(False)
+    a.set_enable_page_cache(False)
+    a.set_hardware_acceleration_policy(WebKit2.HardwareAccelerationPolicy.NEVER)
+    # Una ventana que no se enseña: con eso basta para que la web trabaje
+    ventana = Gtk.OffscreenWindow()
+    ventana.set_default_size(800, 600)
+    ventana.add(vista)
+    ventana.show_all()
+    vista.connect('load-failed', lambda _v, _e, _u, error: acabar(error='No hay conexión con Spotify (%s)' % error.message) or True)
+    vista.connect('web-process-terminated', lambda *_: acabar(error='La página de Spotify se ha cerrado'))
+    GLib.timeout_add_seconds(30, lambda: acabar(error='Spotify no ha contestado a tiempo'))
+    vista.load_uri(WEB)
+else:
+    ventana = Gtk.Window(title='Entrar en Spotify')
+    ventana.set_default_size(480, 760)
+    ventana.set_icon_name('spotin')
+    vista = WebKit2.WebView(web_context=contexto)
+    dentro = {'ya': False}
+
+    def otra(v, _accion):
+        # Entrar con Google, Apple o Facebook abre otra ventana
+        w = Gtk.Window(title='Entrar en Spotify', transient_for=ventana)
+        w.set_default_size(480, 700)
+        n = WebKit2.WebView.new_with_related_view(v)
+        n.connect('ready-to-show', lambda _n: w.show_all())
+        n.connect('close', lambda _n: w.destroy())
+        n.connect('create', otra)
+        w.add(n)
+        return n
+
+    def cambia(_g):
+        def mirar(si):
+            if si and not dentro['ya']:
+                dentro['ya'] = True
+                # Un momento para que Spotify termine de guardar lo suyo
+                GLib.timeout_add(1500, lambda: ventana.destroy() or False)
+        con_cuenta(mirar)
+
+    vista.connect('create', otra)
+    galletas.connect('changed', cambia)
+    ventana.connect('destroy', lambda _w: con_cuenta(lambda si: acabar(cuenta=si)))
+    ventana.add(vista)
+    ventana.show_all()
+    vista.load_uri(ENTRAR)
+
+Gtk.main()

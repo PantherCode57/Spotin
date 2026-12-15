@@ -1,0 +1,178 @@
+name: Linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['linux/**', '.github/workflows/linux.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux
+  cancel-in-progress: true
+
+jobs:
+  compilar:
+    runs-on: ubuntu-latest
+    # Con una base algo antigua, el programa arranca en esta y en las posteriores
+    container: ubuntu:22.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+        working-directory: linux
+    steps:
+      - name: Herramientas
+        working-directory: /
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends ca-certificates curl git build-essential pkg-config libasound2-dev libfontconfig1-dev libxkbcommon-dev libwayland-dev python3 xz-utils
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            linux/target
+          key: linux-${{ hashFiles('linux/Cargo.lock') }}-${{ github.sha }}
+          restore-keys: linux-${{ hashFiles('linux/Cargo.lock') }}-
+      - name: Pruebas del código
+        run: |
+          cargo test --release --locked 2>&1 | grep -E "^(test|error|running)|panicked|-->"
+          exit ${PIPESTATUS[0]}
+      - name: Versión de pruebas
+        run: cargo build --release --locked --features prueba && cp target/release/spotin /tmp/spotin-prueba
+      - name: Versión que se instala
+        run: cargo build --release --locked && ls -l target/release/spotin && ldd target/release/spotin
+      - name: Paquetes
+        run: python3 empaquetar/empaquetar.py target/release/spotin && cp /tmp/spotin-prueba dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spotin-linux
+          path: linux/dist/*
+          retention-days: 14
+          if-no-files-found: error
+
+  probar:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: spotin-linux
+          path: dist
+      - name: Instalar el .deb
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ./dist/spotin_*_amd64.deb
+          spotin --version
+          desktop-file-validate /usr/share/applications/spotin.desktop 2>/dev/null || true
+      - name: Escritorio de mentira
+        run: |
+          sudo apt-get install -y -q --no-install-recommends xvfb weston pulseaudio pulseaudio-utils libasound2-plugins imagemagick ffmpeg dbus-x11 playerctl desktop-file-utils openbox wmctrl
+          desktop-file-validate /usr/share/applications/spotin.desktop
+          chmod +x dist/spotin-prueba linux/pruebas/*.sh
+      - name: Pruebas
+        run: linux/pruebas/probar.sh "$PWD/dist/spotin-prueba" "$PWD/fotos"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos
+          path: fotos/*
+          retention-days: 14
+
+  # PorteuX (el USB con COSMIC) lleva los programas en módulos .xzm
+  porteux:
+    needs: compilar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: spotin-linux
+          path: dist
+      - name: PorteuX y WebKitGTK
+        run: |
+          curl -sSLo /tmp/px.iso https://github.com/porteux/porteux/releases/download/v2.9/porteux-2.9-current-cosmic-1.11.0-x86_64.iso &
+          sudo apt-get update -q >/dev/null
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-0 gir1.2-webkit2-4.1 squashfs-tools xvfb imagemagick openbox >/dev/null
+          wait
+          sudo mkdir -p /iso /px && sudo mount -o loop,ro /tmp/px.iso /iso
+          find /iso -name '*.xzm' | sort
+          for x in $(find /iso -path '*base*' -name '0*.xzm' | grep -v kernel | sort); do sudo unsquashfs -q -n -f -d /px "$x" >/dev/null || true; done
+          sudo chroot /px /sbin/ldconfig || true
+          cat /px/etc/porteux-version
+      - name: Módulo
+        run: |
+          mkdir -p s fuera && tar xzf dist/spotin-*-linux-x86_64.tar.gz -C s --strip-components=1
+          sudo bash linux/empaquetar/porteux.sh s/usr /px "$PWD/fuera/14-spotin.xzm"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: modulo
+          path: fuera/14-spotin.xzm
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+      - name: Probarlo dentro de PorteuX
+        run: |
+          sudo unsquashfs -q -n -f -d /px fuera/14-spotin.xzm >/dev/null
+          for d in dev proc sys tmp; do sudo mkdir -p /px/$d; sudo mount --bind /$d /px/$d; done
+          sudo mount --bind /dev/shm /px/dev/shm || true
+          sudo cp -L /etc/resolv.conf /px/etc/resolv.conf || true
+          Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
+          sleep 2; DISPLAY=:99 openbox >/dev/null 2>&1 &
+          sudo mkdir -p /px/tmp/casa && sudo chmod 777 /px/tmp/casa
+          D="sudo chroot --userspec=$(id -u):$(id -g) /px /usr/bin/env -i HOME=/tmp/casa PATH=/usr/bin:/bin:/usr/sbin:/sbin LANG=C.UTF-8 DISPLAY=:99 XDG_RUNTIME_DIR=/tmp/casa"
+          echo "== programa"; $D /usr/bin/spotin --version; $D /usr/bin/ldd /usr/bin/spotin | grep -i "not found" || echo "no le falta nada"
+          echo "== llaves"; timeout 60 $D /usr/lib/spotin/spotin-cuenta llaves > /tmp/l.txt 2>/tmp/l.err || true
+          python3 -c "
+          import json; t=open('/tmp/l.txt').read().strip().splitlines(); d=json.loads(t[-1]) if t else {}
+          print({k:(len(v) if isinstance(v,str) and k in ('autorizacion','cliente') else v) for k,v in d.items()})
+          print('bien llaves' if d.get('autorizacion') and d.get('cuenta') is False else 'MAL llaves')"
+          tail -15 /tmp/l.err
+          echo "== entrar"; (timeout 25 $D /usr/lib/spotin/spotin-cuenta entrar >/tmp/e.txt 2>/tmp/e.err || true) &
+          sleep 15; mkdir -p fotos; DISPLAY=:99 import -window root fotos/entrar.png; sleep 11; tail -5 /tmp/e.err
+          echo "== programa abierto"; (timeout 30 $D SLINT_BACKEND=winit-software /usr/bin/spotin >/tmp/s.txt 2>&1 || true) &
+          sleep 24; DISPLAY=:99 import -window root fotos/spotin.png; sleep 7; tail -5 /tmp/s.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fotos-porteux
+          path: fotos/*
+
+  publicar:
+    needs: [compilar, probar, porteux]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: spotin-linux
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: modulo
+          path: dist
+      - name: Publicar en Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist && rm -f spotin-prueba
+          gh release delete linux --yes --cleanup-tag -R ${{ github.repository }} 2>/dev/null || true
+          gh release create linux * -R ${{ github.repository }} --target "$GITHUB_SHA" \
+            --title "Spotin para Linux" \
+            --notes "Última versión para Linux. **.deb** para Ubuntu, Debian, Mint y Pop!_OS; **.tar.gz** para el resto; **14-spotin.xzm** para PorteuX."
