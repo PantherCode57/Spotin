@@ -12,7 +12,7 @@ Primera versión en este repositorio, con todo ordenado por plataformas.
 - **Ecualizador** de 5 bandas con graves, sonido envolvente y nivelador de volumen.
 - **Widgets** de reloj y de ecualizador.
 - **Ajustes** por apartados desplegables y más opciones para personalizar.
-- Las descargas se guardan con su carátula.
+- Las descargas se guardan con su carátula, y al exportarlas a Música llevan dentro el título, el artista, el álbum y la carátula (se ven bien en el PC y en otras apps).
 - Vídeo de fondo desde YouTube cuando la canción tiene videoclip.
 - Fuera lo que no se usaba (Deezer, Amazon, SoundCloud, podcasts, Spotify Connect, traducción de letras…).
   El APK pasa de 91 MB a unos 7 MB.

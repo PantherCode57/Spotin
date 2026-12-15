@@ -53,8 +53,8 @@ jobs:
 
 
       # AGP 9 solo trae tests unitarios para la variante debug
-      - name: Tests de los enlaces (spotin:// y spotify:)
-        run: ./gradlew :app:testDebugUnitTest --tests "com.music.spotui.util.SpotifyDeepLinkTest"
+      - name: Pruebas (enlaces y etiquetas al exportar)
+        run: ./gradlew :app:testDebugUnitTest --tests "com.music.spotui.util.SpotifyDeepLinkTest" --tests "com.music.spotui.util.EtiquetasTest"
 
   # Abre la app en un Android de verdad (emulador) y falla si se cierra al arrancar
   abrir:

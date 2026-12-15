@@ -18,13 +18,16 @@ object Etiquetas {
     class Datos(val titulo: String, val artista: String, val album: String, val portada: ByteArray?)
 
     /** The cover as JPEG bytes (re-encoded if it was saved as PNG/WebP). */
-    fun portadaJpeg(f: File): ByteArray? = runCatching {
+    fun portadaJpeg(f: File): ByteArray? {
         if (!f.exists() || f.length() == 0L) return null
-        val b = f.readBytes()
-        if (b.size > 2 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) return b
-        val bmp = BitmapFactory.decodeByteArray(b, 0, b.size) ?: return null
-        ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
-    }.getOrNull()
+        return runCatching {
+            val b = f.readBytes()
+            if (b.size > 2 && b[0] == 0xFF.toByte() && b[1] == 0xD8.toByte()) b
+            else BitmapFactory.decodeByteArray(b, 0, b.size)?.let { bmp ->
+                ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
+            }
+        }.getOrNull()
+    }
 
     /** Copies [src] into [out] with the tags written in. Returns false if the format isn't understood. */
     fun copiar(src: File, out: OutputStream, d: Datos): Boolean = when (src.extension.lowercase()) {
@@ -109,7 +112,8 @@ object Etiquetas {
         return caja("udta", caja("meta", u32(0), hdlr, caja("ilst", *items.toTypedArray())))
     }
 
-    private fun m4a(src: File, out: OutputStream, d: Datos): Boolean = RandomAccessFile(src, "r").use { raf ->
+    private fun m4a(src: File, out: OutputStream, d: Datos): Boolean {
+        return RandomAccessFile(src, "r").use { raf ->
         val top = cajas(raf) ?: return false
         val moov = top.firstOrNull { it.tipo == "moov" } ?: return false
         if (moov.tam > 64L * 1024 * 1024) return false
@@ -140,10 +144,12 @@ object Etiquetas {
             }
         }
         true
+        }
     }
 
     // ── FLAC ──
-    private fun flac(src: File, out: OutputStream, d: Datos): Boolean = RandomAccessFile(src, "r").use { raf ->
+    private fun flac(src: File, out: OutputStream, d: Datos): Boolean {
+        return RandomAccessFile(src, "r").use { raf ->
         val magia = ByteArray(4); raf.readFully(magia)
         if (String(magia, Charsets.ISO_8859_1) != "fLaC") return false
         val bloques = mutableListOf<Pair<Int, ByteArray>>()
@@ -176,6 +182,7 @@ object Etiquetas {
         }
         raf.copiarA(out, audio, raf.length() - audio)
         true
+        }
     }
 
     // ── MP3 (ID3v2.3) ──
@@ -183,7 +190,8 @@ object Etiquetas {
     private fun textoId3(id: String, s: String) =
         frame(id, byteArrayOf(1, 0xFF.toByte(), 0xFE.toByte()) + s.toByteArray(Charsets.UTF_16LE) + byteArrayOf(0, 0))
 
-    private fun mp3(src: File, out: OutputStream, d: Datos): Boolean = RandomAccessFile(src, "r").use { raf ->
+    private fun mp3(src: File, out: OutputStream, d: Datos): Boolean {
+        return RandomAccessFile(src, "r").use { raf ->
         var inicio = 0L
         val h = ByteArray(10)
         if (raf.length() > 10) {
@@ -203,5 +211,6 @@ object Etiquetas {
         out.write(frames)
         raf.copiarA(out, inicio, raf.length() - inicio)
         true
+        }
     }
 }

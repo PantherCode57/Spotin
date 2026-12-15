@@ -172,6 +172,22 @@ fun exportDownload(context: Context, song: SongsModel): Boolean {
     return exportFile(context, song, path)
 }
 
+/**
+ * Writes [src] to [out] with the title, artist, album and cover inside the file, so the song looks
+ * right on a PC or in other apps. Falls back to a plain copy if the file can't be tagged.
+ */
+private fun copiarConEtiquetas(context: Context, song: SongsModel, src: File, out: java.io.OutputStream) {
+    val tmp = File(context.cacheDir, "export_${song.id}.${src.extension}")
+    val ok = runCatching {
+        val portada = com.music.spotui.util.Etiquetas.portadaJpeg(File(File(context.filesDir, "downloads"), "${song.id}_cover.jpg"))
+        val datos = com.music.spotui.util.Etiquetas.Datos(song.title, song.singer, song.album, portada)
+        tmp.outputStream().buffered().use { com.music.spotui.util.Etiquetas.copiar(src, it, datos) }
+    }.getOrDefault(false)
+    try {
+        (if (ok) tmp else src).inputStream().use { it.copyTo(out) }
+    } finally { tmp.delete() }
+}
+
 /** Copy one private download file into shared Music/spotui as "Artist - Title.<ext>". */
 private fun exportFile(context: Context, song: SongsModel, path: String): Boolean = runCatching {
     val src = File(path)
@@ -193,13 +209,13 @@ private fun exportFile(context: Context, song: SongsModel, path: String): Boolea
         val uri = context.contentResolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
             ?: return false
         context.contentResolver.openOutputStream(uri)?.use { out ->
-            src.inputStream().use { it.copyTo(out) }
+            copiarConEtiquetas(context, song, src, out)
         } ?: return false
     } else {
         val dir = File(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC), "spotui",
         ).apply { mkdirs() }
-        src.inputStream().use { input -> File(dir, displayName).outputStream().use { input.copyTo(it) } }
+        File(dir, displayName).outputStream().use { copiarConEtiquetas(context, song, src, it) }
     }
     true
 }.getOrDefault(false)
