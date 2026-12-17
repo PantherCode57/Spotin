@@ -394,8 +394,6 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val ROOT = "root"
-        /** Sent by the "Tus listas" widget: play a list without opening the app. */
-        const val ACCION_LISTA = "com.music.spotin.LISTA"
         const val NODE_LIKED = "liked"
         const val NODE_DOWNLOADS = "downloads"
         const val NODE_PLAYLISTS = "playlists"
@@ -839,7 +837,7 @@ class PlaybackService : MediaLibraryService() {
 
     // ── "Tus listas" widget ──
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action != ACCION_LISTA) return super.onStartCommand(intent, flags, startId)
+        if (intent?.action != com.music.spotui.data.ListasWidget.ACCION_LISTA) return super.onStartCommand(intent, flags, startId)
         // Started with startForegroundService: show something right away, then the player
         // notification replaces it as soon as the music starts.
         val nombre = intent.getStringExtra("nombre").orEmpty()

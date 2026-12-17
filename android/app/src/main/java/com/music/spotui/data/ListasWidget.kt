@@ -38,6 +38,8 @@ class ListasWidget : AppWidgetProvider() {
     }
 
     companion object {
+        /** Action the player service listens for (must match PlaybackService). */
+        const val ACCION_LISTA = "com.music.spotin.LISTA"
         private const val PREFS = "widget_listas"
         private const val TAM = 192 // px of each cover bitmap
         private val portadas = HashMap<String, Bitmap>() // kept while the process lives
@@ -120,7 +122,7 @@ class ListasWidget : AppWidgetProvider() {
         private fun tocar(c: Context, i: Int, l: Gustos.Lista): PendingIntent =
             PendingIntent.getForegroundService(
                 c, 7700 + i,
-                Intent(c, PlaybackService::class.java).setAction(PlaybackService.ACCION_LISTA)
+                Intent(c, PlaybackService::class.java).setAction(ACCION_LISTA)
                     .putExtra("id", l.id).putExtra("nombre", l.nombre).putExtra("portada", l.portada)
                     .putExtra("album", l.esAlbum).putExtra("artista", l.artista),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
