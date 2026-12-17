@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Spotin</string>
+    <string name="widget_listas_desc">Tus últimas listas: toca una y suena sin abrir Spotin</string>
 </resources>

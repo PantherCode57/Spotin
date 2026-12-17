@@ -1,5 +1,10 @@
 # Cambios
 
+## 2.1.0 — diciembre de 2026
+
+- Nuevo widget **Tus listas**: tus listas y álbumes más recientes con su carátula. Tócalas y suenan sin abrir
+  Spotin. Se adapta al tamaño: de 2 a 5 por fila y una o dos filas. La que suena se marca en verde.
+
 ## 2.0.0 — diciembre de 2026
 
 Primera versión en este repositorio, con todo ordenado por plataformas.

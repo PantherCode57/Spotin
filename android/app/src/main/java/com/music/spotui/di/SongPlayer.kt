@@ -2216,6 +2216,9 @@ object SongPlayer {
      *  app's notion of "current track" itself when a crossfade fires. Called once at startup. */
     fun bindState(state: CurrentSongState) { boundState = state }
 
+    /** The current queue (for widgets; safe to read from any thread). */
+    fun colaActual(): List<com.music.spotui.data.entity.SongsModel> = boundState?.queue?.value.orEmpty()
+
     fun isCrossfadeActive(): Boolean = isCrossfading
 
     private fun sigmoid(t: Float): Float = 1.0f / (1.0f + exp(-CF_SIGMOID_K * (t - 0.5f)))

@@ -41,7 +41,7 @@ música que tú elijas y aprende lo que te gusta escuchar, sin servidores propio
 - **Despertador** con varias alarmas: cada una con su canción, lista o carpeta, subida de volumen
   gradual y **modo mesa** (reloj grande para la mesilla).
 - **Temporizador** para dormir, **ecualizador** de 5 bandas con graves y sonido envolvente.
-- **Widgets** de reloj y de ecualizador.
+- **Widgets**: tus listas (tócalas y suenan sin abrir la app), reloj y ecualizador.
 - **Ajustes** por apartados desplegables: colores, esquinas, letra, calidad, fundido entre canciones,
   copia de seguridad…
 - Va fina en móviles viejos y en tablets: el APK pesa **unos 7 MB**.

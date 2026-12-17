@@ -159,6 +159,18 @@
         </receiver>
 
         <receiver
+            android:name="com.music.spotui.data.ListasWidget"
+            android:exported="false"
+            android:label="Tus listas">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_listas_info" />
+        </receiver>
+
+        <receiver
             android:name="com.music.spotui.audio.EcualizadorWidget"
             android:exported="false"
             android:label="Ecualizador">

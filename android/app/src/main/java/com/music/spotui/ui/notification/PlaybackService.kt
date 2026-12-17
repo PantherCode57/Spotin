@@ -143,6 +143,7 @@ class PlaybackService : MediaLibraryService() {
                 SongPlayer.releaseWakeLock()
             }
             currentSongState.updatePlayingState(isPlaying)
+            com.music.spotui.data.ListasWidget.tocando(applicationContext, isPlaying)
         }
 
         override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
@@ -393,6 +394,8 @@ class PlaybackService : MediaLibraryService() {
 
     private companion object {
         const val ROOT = "root"
+        /** Sent by the "Tus listas" widget: play a list without opening the app. */
+        const val ACCION_LISTA = "com.music.spotin.LISTA"
         const val NODE_LIKED = "liked"
         const val NODE_DOWNLOADS = "downloads"
         const val NODE_PLAYLISTS = "playlists"
@@ -832,6 +835,67 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         return f
+    }
+
+    // ── "Tus listas" widget ──
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action != ACCION_LISTA) return super.onStartCommand(intent, flags, startId)
+        // Started with startForegroundService: show something right away, then the player
+        // notification replaces it as soon as the music starts.
+        val nombre = intent.getStringExtra("nombre").orEmpty()
+        avisoCargando(nombre)
+        val lista = com.music.spotui.data.Gustos.Lista(
+            intent.getStringExtra("id").orEmpty(), nombre, intent.getStringExtra("portada").orEmpty(),
+            intent.getBooleanExtra("album", false), intent.getStringExtra("artista").orEmpty(),
+        )
+        serviceScope.launch {
+            val ok = runCatching { tocarLista(lista) }.getOrDefault(false)
+            if (!ok) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                android.widget.Toast.makeText(applicationContext, "No se pudo cargar «$nombre»", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun avisoCargando(nombre: String) {
+        val canal = "default_channel_id" // the same channel and id Media3 uses, so it gets replaced
+        val nm = getSystemService(android.app.NotificationManager::class.java)
+        if (nm.getNotificationChannel(canal) == null) {
+            nm.createNotificationChannel(android.app.NotificationChannel(canal, "Reproducción", android.app.NotificationManager.IMPORTANCE_LOW))
+        }
+        val aviso = androidx.core.app.NotificationCompat.Builder(this, canal)
+            .setSmallIcon(R.drawable.ic_spotui_notification)
+            .setContentTitle(nombre.ifBlank { "Spotin" })
+            .setContentText("Cargando…")
+            .setSilent(true)
+            .build()
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            startForeground(1001, aviso, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        } else startForeground(1001, aviso)
+    }
+
+    /** Loads the list's songs and starts the first one. */
+    private suspend fun tocarLista(l: com.music.spotui.data.Gustos.Lista): Boolean {
+        val canciones = kotlinx.coroutines.withTimeoutOrNull(20_000) {
+            when {
+                l.esAlbum -> lastSuccess(repository.provideAlbumSongs(l.nombre, l.artista))
+                l.id == Api.LIKED_SONGS_ID -> lastSuccess(repository.provideLikedSongs())
+                l.id == Api.DOWNLOADS_ID -> com.music.spotui.data.preferences.getDownloadedSongs(applicationContext)
+                else -> lastSuccess(repository.providePlaylistSongs(l.id))
+            }
+        }.orEmpty()
+        val primera = canciones.firstOrNull() ?: return false
+        mediaSession?.let { s -> runCatching { if (!isSessionAdded(s)) addSession(s) } }
+        currentSongState.updateQueue(canciones)
+        currentSongState.updateSongState(
+            primera.coverUri, primera.title, primera.singer, true,
+            primera.id, 0, primera.album,
+        )
+        com.music.spotui.data.ListasWidget.marcarSonando(applicationContext, l.id, primera.id)
+        com.music.spotui.data.Gustos.listaAbierta(applicationContext, l)
+        SongPlayer.playSong(primera.url, applicationContext, "song/${primera.id}")
+        return true
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {

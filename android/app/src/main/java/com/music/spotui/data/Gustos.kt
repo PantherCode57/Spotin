@@ -58,6 +58,7 @@ object Gustos {
             JSONObject().put("id", it.id).put("nombre", it.nombre).put("portada", it.portada)
                 .put("album", it.esAlbum).put("artista", it.artista)
         }).toString()).apply()
+        ListasWidget.actualizar(c)
     }
 
     fun ultimasListas(c: Context): List<Lista> = runCatching {
